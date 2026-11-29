@@ -476,10 +476,11 @@
     const candidates = pool.filter((p) => !isInSquad(p) && (!nextPosition || positionOf(p) === nextPosition));
     const picked = shuffle(candidates).slice(0, 5).sort((a, b) => ratingOf(b) - ratingOf(a));
 
-    draftPickTitle.textContent = full ? "¡Once completo!" : nextPosition ? `Elegí un ${POSITION_LABEL[nextPosition].toLowerCase().replace(/s$/, "")}` : "Elegí tu próximo jugador";
+    const positionSingular = { GK: "arquero", DF: "defensor", MF: "mediocampista", FW: "delantero" };
+    draftPickTitle.textContent = full ? "¡Once completo!" : nextPosition ? `Elegí un ${positionSingular[nextPosition]}` : "Elegí tu próximo jugador";
     draftPickPosition.textContent = full ? "COMPLETADO" : nextPosition ? nextPosition : "LIBRE";
-    btnSpin.disabled = full || candidates.length === 0;
-    btnSpin.textContent = candidates.length > 5 ? "↻ Cambiar opciones" : "↻ Ver otras opciones";
+    btnSpin.disabled = full || candidates.length <= 5;
+    btnSpin.textContent = candidates.length > 5 ? "↻ Cambiar opciones" : "Todas las opciones disponibles";
 
     if (full) {
       draftPlayerOptions.innerHTML = '<div class="draft-empty-state"><strong>¡Equipo completo!</strong><span>Ya tenés tus 11 jugadores. Podés iniciar el torneo.</span></div>';
