@@ -57,7 +57,7 @@ function goalsScoredBonus(edition, name) {
   if (!edition.topScorers) return 0;
   const entry = edition.topScorers.find((s) => s.name === name);
   if (!entry) return 0;
-  return Math.min(16, entry.goals * 2); // rendimiento real del torneo en curso, tope +16
+  return Math.min(16, entry.goals * 2); // rendimiento real del torneo, tope +16
 }
 
 function playerRating(year, team, name) {
@@ -72,7 +72,7 @@ function playerRating(year, team, name) {
   if (edition.winner && team === edition.winner) base += 14;
   else if (edition.runnerUp && team === edition.runnerUp) base += 8;
 
-  // Si el jugador es goleador destacado del torneo EN CURSO, ese rendimiento real pesa más
+  // Si el jugador es goleador destacado del torneo, ese rendimiento real pesa más
   // que el reconocimiento genérico de "figura histórica"; si no, usamos el bonus de estrella.
   base += Math.max(STAR_PLAYERS.has(name) ? 11 : 0, goalsScoredBonus(edition, name));
 

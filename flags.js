@@ -233,11 +233,23 @@
     if (timeLeft <= 0) endTimedRun();
   }
 
+  function pauseTimer() {
+    if (timerInterval !== null) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function resumeTimer() {
+    if (timeMode !== "timed" || gameOver || !initialized || timerInterval !== null) return;
+    timerInterval = setInterval(tick, 1000);
+  }
+
   function startTimer() {
-    clearInterval(timerInterval);
+    pauseTimer();
     timeLeft = TIMED_SECONDS;
     timerEl.textContent = String(timeLeft);
-    timerInterval = setInterval(tick, 1000);
+    resumeTimer();
   }
 
   function endTimedRun() {
@@ -295,7 +307,7 @@
   timeTimedBtn.addEventListener("click", () => setTimeMode("timed"));
 
   function resetSession() {
-    clearInterval(timerInterval);
+    pauseTimer();
     gameOver = false;
     streak = 0;
     correct = 0;
@@ -303,20 +315,24 @@
     restartTimedBtn.hidden = true;
     feedbackEl.textContent = "";
     feedbackEl.className = "guess-result";
-    if (timeMode === "timed") startTimer();
+    if (timeMode === "timed" && !document.getElementById("app-flags").hidden) startTimer();
     renderStats();
     newRound();
   }
 
   function init() {
-    if (initialized) return;
-    initialized = true;
-    pool = buildPool();
-    difficultyRow.hidden = answerMode !== "choice";
-    timerWrap.hidden = timeMode !== "timed";
-    resetSession();
+    if (!initialized) {
+      initialized = true;
+      pool = buildPool();
+      difficultyRow.hidden = answerMode !== "choice";
+      timerWrap.hidden = timeMode !== "timed";
+      resetSession();
+    } else {
+      resumeTimer();
+    }
   }
 
   document.addEventListener("flagsmode:shown", init);
+  document.addEventListener("flagsmode:hidden", pauseTimer);
   if (!document.getElementById("app-flags").hidden) init();
 })();

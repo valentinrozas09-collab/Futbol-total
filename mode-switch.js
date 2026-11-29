@@ -14,6 +14,10 @@
   }));
 
   function show(target) {
+    const previous = MODES.find((m) => !m.appEl.hidden);
+    if (previous && previous !== target && previous.event) {
+      document.dispatchEvent(new CustomEvent(previous.event.replace(":shown", ":hidden")));
+    }
     for (const m of MODES) {
       const active = m === target;
       m.appEl.hidden = !active;

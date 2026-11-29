@@ -981,23 +981,18 @@ const WORLD_CUPS = {
 
   2026: {
     host: "Canadá / México / Estados Unidos",
-    winner: null, // torneo en curso al 2026-07-12: cuartos de final completos.
-    // Semifinales confirmadas: Francia vs España el 14/07 en Dallas, Inglaterra vs Argentina el 15/07 en Atlanta. Final el 19/07/2026.
-    runnerUp: null,
-    goldenBall: null,
-    goldenBoot: null,
-    // Tabla de goleadores real, actualizada al 12/07/2026 (cuartos de final ya jugados) — se usa
-    // para que el rating del modo Draft refleje el rendimiento real del torneo en curso.
+    winner: "España",
+    runnerUp: "Argentina",
+    goldenBall: "Rodri",
+    goldenBoot: "Kylian Mbappé",
+    // Goleadores destacados al cierre del torneo, según los resultados oficiales de FIFA.
     topScorers: [
-      { name: "Kylian Mbappé", team: "Francia", goals: 9 },
+      { name: "Kylian Mbappé", team: "Francia", goals: 10 },
       { name: "Lionel Messi", team: "Argentina", goals: 8 },
+      { name: "Jude Bellingham", team: "Inglaterra", goals: 7 },
       { name: "Erling Haaland", team: "Noruega", goals: 7 },
       { name: "Harry Kane", team: "Inglaterra", goals: 6 },
-      { name: "Jude Bellingham", team: "Inglaterra", goals: 6 },
-      { name: "Ousmane Dembélé", team: "Francia", goals: 4 },
-      { name: "Mikel Oyarzabal", team: "España", goals: 4 },
-      { name: "Vinícius Júnior", team: "Brasil", goals: 4 },
-      { name: "Ismaïla Sarr", team: "Senegal", goals: 4 },
+      { name: "Ousmane Dembélé", team: "Francia", goals: 6 },
     ],
     teamCount: 48,
     groups: {
