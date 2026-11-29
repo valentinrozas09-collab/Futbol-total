@@ -1,92 +1,104 @@
-// Sistema de valoración de jugadores (estilo videojuego, escala 60-99) — usado solo en el modo Draft.
-//
-// Cómo se calcula: como investigar el rendimiento real de cada jugador en cada partido es
-// inviable para miles de jugadores, el rating combina señales reales de rendimiento que sí
-// están documentadas:
-//   1) Qué tan lejos llegó su equipo en ese Mundial (campeón, subcampeón o resto).
-//   2) Premios individuales reales de esa edición (Balón de Oro y Bota de Oro del torneo).
-//   3) Reconocimiento como figura histórica/estrella (lista curada de grandes jugadores).
-//   4) Una variación determinística (mismo jugador + mismo año → siempre el mismo número)
-//      para que el plantel no quede parejo entre titulares y suplentes de un mismo equipo.
+// Valoraciones OVR del Draft según el rendimiento en CADA edición del Mundial.
+// La base disponible registra campeón, subcampeón, Balón de Oro, Bota de Oro
+// y goleadores. No contiene minutos, partidos disputados ni estadísticas completas
+// por jugador; por eso no se inventan esos datos ni se usa la fama histórica del futbolista.
 
-const STAR_PLAYERS = new Set([
-  // 1986-1990
-  "Diego Maradona", "Michel Platini", "Karl-Heinz Rummenigge", "Lothar Matthäus",
-  "Paolo Rossi", "Zico", "Sócrates", "Falcão", "Bruno Conti", "Gaetano Scirea",
-  "Franco Baresi", "Paolo Maldini", "Enzo Scifo", "Preben Elkjær Larsen", "Michael Laudrup",
-  "Gary Lineker", "Peter Shilton", "Bryan Robson", "Rudi Völler", "Jürgen Klinsmann",
-  "Andreas Brehme", "Emilio Butragueño", "Hugo Sánchez", "Careca", "Roberto Baggio",
-  "Salvatore Schillaci", "Frank Rijkaard", "Ruud Gullit", "Marco van Basten", "Igor Belanov",
-  "Zbigniew Boniek", "Alessandro Altobelli", "Dragan Stojković", "Rüştü Reçber",
-  // 1994-1998
-  "Romário", "Bebeto", "Ronaldo", "Gabriel Batistuta", "Diego Simeone", "Zinedine Zidane",
-  "Youri Djorkaeff", "Davor Šuker", "Robert Prosinečki", "Hristo Stoichkov", "Dennis Bergkamp",
-  "Marc Overmars", "Edgar Davids", "Alessandro Del Piero", "Christian Vieri", "Fabien Barthez",
-  "Rivaldo", "Dunga", "Cafu", "Roberto Carlos", "David Beckham", "Michael Owen", "Alan Shearer",
-  "Gheorghe Hagi", "Hernán Crespo", "Fernando Redondo", "Iker Casillas", "Roy Keane",
-  "Paul Scholes", "Rui Costa", "Luís Figo",
-  // 2002-2006
-  "Ronaldinho", "Thierry Henry", "David Trezeguet", "Patrick Vieira", "Gianluigi Buffon",
-  "Fabio Cannavaro", "Francesco Totti", "Kaká", "Adriano", "Miroslav Klose", "Michael Ballack",
-  "Wayne Rooney", "Deco", "Cristiano Ronaldo", "Andrea Pirlo", "Gennaro Gattuso",
-  "Frank Lampard", "Steven Gerrard", "Xabi Alonso", "Andrés Iniesta", "Xavi",
-  "Didier Drogba", "Samuel Eto'o", "Michael Essien", "Oliver Kahn",
-  // 2010-2014
-  "Lionel Messi", "Carles Puyol", "Sergio Ramos", "David Villa", "Fernando Torres",
-  "Diego Forlán", "Luis Suárez", "Edinson Cavani", "Mesut Özil", "Thomas Müller",
-  "Manuel Neuer", "Toni Kroos", "Neymar", "Arjen Robben", "Wesley Sneijder",
-  "Robin van Persie", "James Rodríguez", "Luka Modrić", "Ivan Rakitić", "Philipp Lahm",
-  "Bastian Schweinsteiger", "Sami Khedira", "Marco Reus", "Karim Benzema",
-  // 2018-2022
-  "Kylian Mbappé", "Antoine Griezmann", "N'Golo Kanté", "Paul Pogba", "Harry Kane",
-  "Robert Lewandowski", "Kevin De Bruyne", "Eden Hazard", "Thibaut Courtois", "Alisson",
-  "Mohamed Salah", "Virgil van Dijk", "Casemiro", "Dele Alli", "Raheem Sterling",
-  "Hugo Lloris", "Raphaël Varane", "Ousmane Dembélé", "Jude Bellingham",
-  // 2026
-  "Erling Haaland", "Vinícius Júnior", "Jamal Musiala", "Lamine Yamal", "Pedri",
-  "Florian Wirtz", "Rodri", "Bukayo Saka", "Achraf Hakimi", "Federico Valverde",
-]);
+const WORLD_CUP_TOP_SCORERS = {
+  1982: [{ name: "Paolo Rossi", goals: 6 }],
+  1986: [{ name: "Gary Lineker", goals: 6 }],
+  1990: [{ name: "Salvatore Schillaci", goals: 6 }],
+  1994: [
+    { name: "Hristo Stoichkov", goals: 6 },
+    { name: "Oleg Salenko", goals: 6 },
+  ],
+  1998: [{ name: "Davor Šuker", goals: 6 }],
+  2002: [{ name: "Ronaldo", goals: 8 }],
+  2006: [{ name: "Miroslav Klose", goals: 5 }],
+  2010: [
+    { name: "Thomas Müller", goals: 5 },
+    { name: "David Villa", goals: 5 },
+    { name: "Wesley Sneijder", goals: 5 },
+    { name: "Diego Forlán", goals: 5 },
+  ],
+  2014: [{ name: "James Rodríguez", goals: 6 }],
+  2018: [{ name: "Harry Kane", goals: 6 }],
+  2022: [{ name: "Kylian Mbappé", goals: 8 }],
+  2026: [
+    { name: "Kylian Mbappé", goals: 10 },
+    { name: "Lionel Messi", goals: 8 },
+    { name: "Jude Bellingham", goals: 7 },
+    { name: "Erling Haaland", goals: 7 },
+    { name: "Harry Kane", goals: 6 },
+    { name: "Ousmane Dembélé", goals: 6 },
+  ],
+};
 
-function hashInt(str) {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-  return h;
+const WORLD_CUP_GOLDEN_BOOT_WINNERS = {
+  1982: ["Paolo Rossi"],
+  1986: ["Gary Lineker"],
+  1990: ["Salvatore Schillaci"],
+  1994: ["Hristo Stoichkov", "Oleg Salenko"],
+  1998: ["Davor Šuker"],
+  2002: ["Ronaldo"],
+  2006: ["Miroslav Klose"],
+  2010: ["Thomas Müller"],
+  2014: ["James Rodríguez"],
+  2018: ["Harry Kane"],
+  2022: ["Kylian Mbappé"],
+  2026: ["Kylian Mbappé"],
+};
+
+function normalizePlayerName(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
 }
 
-function goalsScoredBonus(edition, name) {
-  if (!edition.topScorers) return 0;
-  const entry = edition.topScorers.find((s) => s.name === name);
-  if (!entry) return 0;
-  return Math.min(16, entry.goals * 2); // rendimiento real del torneo, tope +16
+function goalsScoredBonus(year, edition, name) {
+  // Si la edición ya contiene goleadores, esa información tiene prioridad.
+  const scorers = Array.isArray(edition.topScorers)
+    ? edition.topScorers
+    : WORLD_CUP_TOP_SCORERS[year] || [];
+  const key = normalizePlayerName(name);
+  const entry = scorers.find((item) => normalizePlayerName(item.name) === key);
+  return entry ? Math.min(18, entry.goals * 1.5) : 0;
 }
 
 function playerRating(year, team, name) {
   const edition = window.WORLD_CUPS && window.WORLD_CUPS[year];
-  if (!edition) return 75;
+  if (!edition) return 68;
 
-  // El Balón de Oro del torneo es, por definición, el mejor jugador de esa edición: 99 fijo.
-  if (edition.goldenBall && edition.goldenBall === name) return 99;
+  // Base moderada: el OVR no se infla por la fama del jugador.
+  let rating = 68;
 
-  let base = 68;
+  // El resultado colectivo influye, pero menos que el rendimiento individual.
+  if (edition.winner && team === edition.winner) rating += 5;
+  else if (edition.runnerUp && team === edition.runnerUp) rating += 2;
 
-  if (edition.winner && team === edition.winner) base += 14;
-  else if (edition.runnerUp && team === edition.runnerUp) base += 8;
+  const sameName = (a, b) => normalizePlayerName(a) === normalizePlayerName(b);
 
-  // Si el jugador es goleador destacado del torneo, ese rendimiento real pesa más
-  // que el reconocimiento genérico de "figura histórica"; si no, usamos el bonus de estrella.
-  base += Math.max(STAR_PLAYERS.has(name) ? 11 : 0, goalsScoredBonus(edition, name));
+  // Premios individuales oficiales de esa edición.
+  if (edition.goldenBall && sameName(edition.goldenBall, name)) rating += 18;
 
-  const isGoldenBoot = edition.goldenBoot && edition.goldenBoot === name;
-  if (isGoldenBoot) base = Math.max(base, 90);
+  const scorers = Array.isArray(edition.topScorers)
+    ? edition.topScorers
+    : WORLD_CUP_TOP_SCORERS[year] || [];
+  const scorer = scorers.find((item) => sameName(item.name, name));
+  const goldenBootWinners = WORLD_CUP_GOLDEN_BOOT_WINNERS[year]
+    || (edition.goldenBoot ? [edition.goldenBoot] : []);
+  const wonGoldenBoot = goldenBootWinners.some((winner) => sameName(winner, name));
 
-  const variance = hashInt(`${year}|${team}|${name}`) % (isGoldenBoot ? 6 : 9);
-  base += variance;
+  if (scorer) rating += goalsScoredBonus(year, edition, name);
+  if (wonGoldenBoot) rating += 8;
 
-  return Math.max(60, Math.min(98, base));
+  return Math.max(60, Math.min(99, Math.round(rating)));
 }
 
 if (typeof window !== "undefined") {
   window.playerRating = playerRating;
-  window.STAR_PLAYERS = STAR_PLAYERS;
+  window.WORLD_CUP_TOP_SCORERS = WORLD_CUP_TOP_SCORERS;
+  window.WORLD_CUP_GOLDEN_BOOT_WINNERS = WORLD_CUP_GOLDEN_BOOT_WINNERS;
 }
 if (typeof module !== "undefined" && module.exports) module.exports = playerRating;
