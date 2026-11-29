@@ -33,6 +33,21 @@ const WORLD_CUP_TOP_SCORERS = {
   ],
 };
 
+const WORLD_CUP_GOLDEN_BOOT_WINNERS = {
+  1982: ["Paolo Rossi"],
+  1986: ["Gary Lineker"],
+  1990: ["Salvatore Schillaci"],
+  1994: ["Hristo Stoichkov", "Oleg Salenko"],
+  1998: ["Davor Šuker"],
+  2002: ["Ronaldo"],
+  2006: ["Miroslav Klose"],
+  2010: ["Thomas Müller"],
+  2014: ["James Rodríguez"],
+  2018: ["Harry Kane"],
+  2022: ["Kylian Mbappé"],
+  2026: ["Kylian Mbappé"],
+};
+
 function normalizePlayerName(value) {
   return String(value || "")
     .normalize("NFD")
@@ -71,16 +86,12 @@ function playerRating(year, team, name) {
     ? edition.topScorers
     : WORLD_CUP_TOP_SCORERS[year] || [];
   const scorer = scorers.find((item) => sameName(item.name, name));
+  const goldenBootWinners = WORLD_CUP_GOLDEN_BOOT_WINNERS[year]
+    || (edition.goldenBoot ? [edition.goldenBoot] : []);
+  const wonGoldenBoot = goldenBootWinners.some((winner) => sameName(winner, name));
 
-  if (scorer) {
-    rating += goalsScoredBonus(year, edition, name);
-    // La Bota de Oro distingue al máximo goleador oficial.
-    if (edition.goldenBoot && sameName(edition.goldenBoot, name)) rating += 8;
-  } else if (edition.goldenBoot && sameName(edition.goldenBoot, name)) {
-    // Cubre ediciones en las que el nombre de la Bota de Oro no aparece
-    // en el listado de goleadores disponible.
-    rating += 8;
-  }
+  if (scorer) rating += goalsScoredBonus(year, edition, name);
+  if (wonGoldenBoot) rating += 8;
 
   return Math.max(60, Math.min(99, Math.round(rating)));
 }
@@ -88,5 +99,6 @@ function playerRating(year, team, name) {
 if (typeof window !== "undefined") {
   window.playerRating = playerRating;
   window.WORLD_CUP_TOP_SCORERS = WORLD_CUP_TOP_SCORERS;
+  window.WORLD_CUP_GOLDEN_BOOT_WINNERS = WORLD_CUP_GOLDEN_BOOT_WINNERS;
 }
 if (typeof module !== "undefined" && module.exports) module.exports = playerRating;
