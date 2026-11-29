@@ -1088,3 +1088,86 @@ footer a {
 .link-chain-arrow {
   color: var(--text-dim);
 }
+
+
+/* Mejoras de accesibilidad y adaptación a pantallas pequeñas */
+.logo {
+  margin: 0;
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--gold, #e0bd62);
+  outline-offset: 3px;
+}
+
+img, canvas, svg {
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    padding: 22px 12px 12px;
+  }
+
+  .mode-switch {
+    gap: 7px;
+    padding: 0 4px;
+  }
+
+  .mode-switch .mode-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    padding: 10px 12px;
+    font-size: 0.88rem;
+  }
+
+  main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .guess-form {
+    flex-wrap: wrap;
+  }
+
+  .guess-form .guess-input-wrap,
+  .guess-form input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .ai-tools {
+    flex-wrap: wrap;
+  }
+
+  .ai-tools .btn {
+    flex: 1 1 100%;
+  }
+
+  .scoreboard {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .mode-switch .mode-btn {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
