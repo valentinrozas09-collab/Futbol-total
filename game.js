@@ -546,6 +546,17 @@
       empty.className = "pitch-empty";
       empty.textContent = "Tu once aparecerá acá a medida que elijas cartas";
       draftPitch.appendChild(empty);
+    } else if (!hasPositionData()) {
+      const row = document.createElement("div");
+      row.className = "pitch-line";
+      row.innerHTML = '<span class="pitch-line-label">JUGADORES ELEGIDOS</span>';
+      for (const p of squad) {
+        const chip = document.createElement("span");
+        chip.className = "pitch-player";
+        chip.innerHTML = `<strong>${ratingOf(p)}</strong><span>${p.name}</span>`;
+        row.appendChild(chip);
+      }
+      draftPitch.appendChild(row);
     }
   }
 
