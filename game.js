@@ -40,6 +40,10 @@
   const squadList = document.getElementById("squad-list");
   const btnAiComplete = document.getElementById("btn-ai-complete");
   const btnIdealSquad = document.getElementById("btn-ideal-squad");
+  const draftPlayerOptions = document.getElementById("draft-player-options");
+  const draftPickTitle = document.getElementById("draft-pick-title");
+  const draftPickPosition = document.getElementById("draft-pick-position");
+  const draftPitch = document.getElementById("draft-pitch");
 
   const matchPhaseTitle = document.getElementById("match-phase-title");
   const matchPhaseSubtitle = document.getElementById("match-phase-subtitle");
@@ -251,6 +255,7 @@
     manualPanel.hidden = wheelMode;
     draftModeWheelBtn.classList.toggle("active", wheelMode);
     draftModeManualBtn.classList.toggle("active", !wheelMode);
+    if (wheelMode) renderPlayerOptions();
   }
 
   draftModeWheelBtn.addEventListener("click", () => setDraftMode("wheel"));
@@ -319,6 +324,8 @@
     btnSpin.disabled = squad.length >= SQUAD_SIZE;
     btnAiComplete.disabled = squad.length >= SQUAD_SIZE;
     renderPositionNeeds();
+    renderDraftPitch();
+    renderPlayerOptions();
   }
 
   // ---------- Asistente de armado con IA ----------
@@ -454,7 +461,92 @@
     if (spinTeam) renderTeamPickerList(spinTeam);
   });
 
-  btnSpin.addEventListener("click", spinWheel);
+  btnSpin.addEventListener("click", renderPlayerOptions);
+
+  function nextDraftPosition() {
+    if (!requiredCounts) return null;
+    const filled = filledCounts();
+    return POSITION_ORDER.find((pos) => filled[pos] < requiredCounts[pos]) || null;
+  }
+
+  function renderPlayerOptions() {
+    if (!draftPlayerOptions) return;
+    const nextPosition = nextDraftPosition();
+    const full = squad.length >= SQUAD_SIZE;
+    const candidates = pool.filter((p) => !isInSquad(p) && (!nextPosition || positionOf(p) === nextPosition));
+    const picked = shuffle(candidates).slice(0, 5).sort((a, b) => ratingOf(b) - ratingOf(a));
+
+    draftPickTitle.textContent = full ? "¡Once completo!" : nextPosition ? `Elegí un ${POSITION_LABEL[nextPosition].toLowerCase().replace(/s$/, "")}` : "Elegí tu próximo jugador";
+    draftPickPosition.textContent = full ? "COMPLETADO" : nextPosition ? nextPosition : "LIBRE";
+    btnSpin.disabled = full || candidates.length === 0;
+    btnSpin.textContent = candidates.length > 5 ? "↻ Cambiar opciones" : "↻ Ver otras opciones";
+
+    if (full) {
+      draftPlayerOptions.innerHTML = '<div class="draft-empty-state"><strong>¡Equipo completo!</strong><span>Ya tenés tus 11 jugadores. Podés iniciar el torneo.</span></div>';
+      return;
+    }
+    if (!picked.length) {
+      draftPlayerOptions.innerHTML = '<div class="draft-empty-state"><strong>No hay más jugadores disponibles</strong><span>Probá otra formación o completá el equipo con el asistente.</span></div>';
+      return;
+    }
+
+    draftPlayerOptions.innerHTML = "";
+    for (const p of picked) {
+      const rating = ratingOf(p);
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `fc-player-card ${rating >= 90 ? "elite" : rating >= 84 ? "special" : ""}`;
+      card.innerHTML = `
+        <span class="fc-card-top"><strong>${rating}</strong><span>${positionOf(p) || "UT"}</span></span>
+        <span class="fc-card-flag">${flagFor(p.team)}</span>
+        <span class="fc-card-player">${p.name}</span>
+        <span class="fc-card-team">${p.team}</span>
+        <span class="fc-card-rating">OVR</span>
+        <span class="fc-card-choose">ELEGIR CARTA</span>
+      `;
+      card.setAttribute("aria-label", `Elegir a ${p.name}, ${p.team}, valoración ${rating}`);
+      card.addEventListener("click", () => {
+        if (!canAddPlayer(p)) return;
+        squad.push(p);
+        spinTeam = null;
+        wheelTeamPick.hidden = true;
+        renderSquad();
+        renderManualList();
+      });
+      draftPlayerOptions.appendChild(card);
+    }
+  }
+
+  function renderDraftPitch() {
+    if (!draftPitch) return;
+    const lines = [
+      { pos: "FW", label: "DELANTEROS" },
+      { pos: "MF", label: "MEDIOCAMPISTAS" },
+      { pos: "DF", label: "DEFENSORES" },
+      { pos: "GK", label: "ARQUERO" },
+    ];
+    draftPitch.innerHTML = '<div class="pitch-lines"></div>';
+    for (const line of lines) {
+      const players = squad.filter((p) => positionOf(p) === line.pos);
+      if (!players.length) continue;
+      const row = document.createElement("div");
+      row.className = "pitch-line";
+      row.innerHTML = `<span class="pitch-line-label">${line.label}</span>`;
+      for (const p of players) {
+        const chip = document.createElement("span");
+        chip.className = "pitch-player";
+        chip.innerHTML = `<strong>${ratingOf(p)}</strong><span>${p.name}</span>`;
+        row.appendChild(chip);
+      }
+      draftPitch.appendChild(row);
+    }
+    if (!squad.length) {
+      const empty = document.createElement("div");
+      empty.className = "pitch-empty";
+      empty.textContent = "Tu once aparecerá acá a medida que elijas cartas";
+      draftPitch.appendChild(empty);
+    }
+  }
 
   // ---------- Rival con IA: arma su propio plantel y juega con ataque/defensa reales ----------
 
