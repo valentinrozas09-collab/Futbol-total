@@ -3,14 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Futbol Total — Arma tu equipo de leyendas</title>
+<meta name="description" content="Jugá desafíos de fútbol, armá tu equipo ideal, adiviná jugadores y competí en juegos inspirados en los Mundiales.">
+<meta name="theme-color" content="#101510">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fútbol Total — Juegos y desafíos de fútbol">
+<meta property="og:description" content="Armá equipos, adiviná jugadores y disfrutá desafíos futbolísticos inspirados en los Mundiales.">
+<title>Fútbol Total — Juegos y desafíos de fútbol</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="topbar">
-  <div class="logo">Futbol <span class="dash">Total</span></div>
-  <nav class="mode-switch">
+  <h1 class="logo">Fútbol <span class="dash">Total</span></h1>
+  <nav class="mode-switch" aria-label="Modos de juego">
     <button id="mode-draft" class="mode-btn active" type="button">Draft</button>
     <button id="mode-guess" class="mode-btn" type="button">Adivina el Jugador</button>
     <button id="mode-flags" class="mode-btn" type="button">Bandera Mystery</button>
@@ -83,7 +88,7 @@
     </div>
 
     <div class="squad">
-      <h3>Tu equipo <span id="squad-count">(0/5)</span></h3>
+      <h3>Tu equipo <span id="squad-count">(0/11)</span></h3>
       <ul id="squad-list" class="squad-list"></ul>
     </div>
 
