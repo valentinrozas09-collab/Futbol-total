@@ -1093,7 +1093,9 @@ footer a {
 /* Mejoras de accesibilidad y adaptación a pantallas pequeñas */
 .logo {
   margin: 0;
-  font: inherit;
+  font-size: 3rem;
+  font-weight: 900;
+  letter-spacing: 2px;
 }
 
 button:focus-visible,
