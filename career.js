@@ -5,8 +5,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const POS={Delantero:["Definición","Ritmo","Regate","Pase","Físico"],Extremo:["Ritmo","Regate","Definición","Pase","Físico"],Mediocampista:["Pase","Regate","Físico","Definición","Ritmo"],Defensor:["Defensa","Físico","Pase","Ritmo","Regate"],Arquero:["Reflejos","Atajada","Saque","Físico","Juego aéreo"]};
 const CLUBS=["Atlético del Sur","Deportivo Barrial","Unión del Parque","Sportivo Central","Juventud FC","Estrella del Oeste"];
-const defaults=()=>({name:"",country:"Argentina",position:"Delantero",age:17,club:"",league:"Primera D",season:1,month:0,ovr:58,potential:84,energy:90,confidence:62,morale:70,money:1200,goals:0,assists:0,apps:0,wins:0,trophies:0,awards:0,history:[],stats:{Ritmo:58,Definición:60,Regate:58,Pase:55,Físico:57,Defensa:42,Reflejos:55,Atajada:55,Saque:55,"Juego aéreo":52},lastEvent:"",retired:false});
+const defaults=()=>({name:"",country:"Argentina",position:"Delantero",age:17,club:"",league:"Primera D",season:1,month:0,ovr:58,potential:84,energy:90,confidence:62,morale:70,money:1200,goals:0,assists:0,apps:0,wins:0,trophies:0,awards:0,careerXP:0,reputation:10,seasonStart:{apps:0,goals:0,assists:0,wins:0},history:[],stats:{Ritmo:58,Definición:60,Regate:58,Pase:55,Físico:57,Defensa:42,Reflejos:55,Atajada:55,Saque:55,"Juego aéreo":52},lastEvent:"",retired:false});
 let slots=[];try{slots=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(slots))slots=[];}catch(e){slots=[];}
+slots=slots.map(p=>({...p,careerXP:p.careerXP||0,reputation:p.reputation||10,seasonStart:p.seasonStart||{apps:p.apps||0,goals:p.goals||0,assists:p.assists||0,wins:p.wins||0},history:Array.isArray(p.history)?p.history:[]}));
 let current=-1;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(slots));}catch(e){}};
 const player=()=>slots[current];
@@ -25,51 +26,65 @@ function createForm(){
   const name=$("pc-name").value.trim();if(!name){$("pc-name").focus();return;}
   const p=defaults();p.name=name;p.country=$("pc-country").value;p.position=$("pc-position").value;p.age=Number($("pc-age").value);p.club=CLUBS[Math.floor(Math.random()*CLUBS.length)];
   p.stats={...p.stats};if(p.position==="Delantero"){p.stats.Definición=64;p.stats.Ritmo=61;}if(p.position==="Arquero"){p.stats.Reflejos=63;p.stats.Atajada=62;}
-  p.ovr=avg(p);slots.push(p);current=slots.length-1;save();dashboard();
+  p.ovr=avg(p);p.seasonStart={apps:0,goals:0,assists:0,wins:0};slots.push(p);current=slots.length-1;save();dashboard();
  };
 }
 function dashboard(){
  const p=player();if(!p)return startScreen();
  const monthNames=["Agosto","Septiembre","Octubre","Noviembre","Diciembre","Enero","Febrero","Marzo","Abril","Mayo"];
- const statCards=Object.entries(p.stats).filter(([k])=>(POS[p.position]||POS.Delantero).includes(k)).map(([k,v])=>'<div class="pc-stat"><span>'+esc(k)+'</span><b>'+v+'</b><i><em style="width:'+v+'%"></em></i></div>').join("");
- const next=monthNames[p.month]||"Fin de temporada";
- const seasonDone=p.month>=10;
- setView('<div class="pc-dashboard"><div class="pc-player-card"><div class="pc-player-card-top"><span>FÚTBOL TOTAL · PLAYER</span><span class="pc-live">● '+(p.retired?"RETIRADO":"EN ACTIVIDAD")+'</span></div><div class="pc-card-main"><div class="pc-avatar">'+(p.position==="Arquero"?"🧤":p.position==="Defensor"?"🛡️":p.position==="Mediocampista"?"🎯":p.position==="Extremo"?"⚡":"⚽")+'</div><div><small>'+esc(p.country)+' · '+esc(p.position)+'</small><h2>'+esc(p.name)+'</h2><span>'+esc(p.club)+' · '+esc(p.league)+'</span></div><strong class="pc-ovr">'+p.ovr+'<small>OVR</small></strong></div><div class="pc-card-footer"><span>EDAD <b>'+p.age+'</b></span><span>TEMPORADA <b>'+p.season+'</b></span><span>CONFIANZA <b>'+p.confidence+'%</b></span><span>ENERGÍA <b>'+p.energy+'%</b></span></div></div><div class="pc-section-head"><div><span class="pc-kicker">CENTRO DE RENDIMIENTO</span><h3>Tu temporada</h3></div><span class="pc-season-tag">'+esc(p.league)+' · '+p.season+'</span></div><div class="pc-progress"><div><span>Temporada '+p.season+'</span><b>'+(p.month*10)+'%</b></div><i><em style="width:'+(p.month*10)+'%"></em></i><small>Próximo mes: '+(seasonDone?"Mercado de pases":next)+'</small></div><div class="pc-stat-grid">'+statCards+'</div><div class="pc-career-stats"><div><b>'+p.apps+'</b><small>Partidos</small></div><div><b>'+p.goals+'</b><small>Goles</small></div><div><b>'+p.assists+'</b><small>Asistencias</small></div><div><b>'+p.trophies+'</b><small>Títulos</small></div><div><b>$'+p.money.toLocaleString("es-AR")+'</b><small>Saldo</small></div></div><div class="pc-actions"><button class="btn btn-primary" id="pc-next">'+(seasonDone?"Cerrar temporada →":"Jugar "+next+" →")+'</button><button class="btn btn-secondary" id="pc-train">🏋️ Entrenar</button><button class="btn btn-secondary" id="pc-event">💬 Decisión de carrera</button><button class="btn btn-quiet" id="pc-history">📋 Historial</button><button class="btn btn-quiet" id="pc-slots">Cambiar carrera</button></div><p class="pc-muted">Los resultados se calculan con tus atributos, energía y confianza. Cada decisión puede cambiar tu camino.</p></div>');
+ const keys=POS[p.position]||POS.Delantero;
+ const statCards=keys.map(k=>'<div class="pc-stat"><span>'+esc(k)+'</span><b>'+p.stats[k]+'</b><i><em style="width:'+p.stats[k]+'%"></em></i></div>').join("");
+ const next=monthNames[p.month]||"Fin de temporada",seasonDone=p.month>=10;
+ const base=p.seasonStart||{apps:0,goals:0,assists:0,wins:0};
+ const played=p.apps-base.apps,scored=p.goals-base.goals,assisted=p.assists-base.assists,won=p.wins-base.wins;
+ const goals=[{name:"Sumá minutos",desc:"Jugá 5 partidos esta temporada",v:played,target:5,reward:120},{name:"Goleador",desc:"Convertí 3 goles",v:scored,target:3,reward:160},{name:"Jugador de equipo",desc:"Dá 2 asistencias",v:assisted,target:2,reward:130},{name:"Mentalidad ganadora",desc:"Conseguí 3 victorias",v:won,target:3,reward:150}];
+ const goalCards=goals.map(g=>'<div class="pc-quest '+(g.v>=g.target?'is-done':'')+'"><div class="pc-quest-icon">'+(g.v>=g.target?'✓':'★')+'</div><div class="pc-quest-info"><b>'+g.name+'</b><small>'+g.desc+'</small><i><em style="width:'+Math.min(100,g.v/g.target*100)+'%"></em></i></div><strong>'+(g.v>=g.target?'COMPLETO':'+'+g.reward+' XP')+'</strong></div>').join("");
+ const xp=p.careerXP||0,level=1+Math.floor(xp/500),xpIn=xp%500;
+ const retired=!!p.retired;
+ setView('<div class="pc-dashboard"><div class="pc-player-card"><div class="pc-player-card-top"><span>FÚTBOL TOTAL · PLAYER CAREER</span><span class="pc-live">'+(retired?'● RETIRADO':'● EN ACTIVIDAD')+'</span></div><div class="pc-card-main"><div class="pc-avatar">'+(p.position==="Arquero"?"🧤":p.position==="Defensor"?"🛡️":p.position==="Mediocampista"?"🎯":p.position==="Extremo"?"⚡":"⚽")+'</div><div class="pc-player-id"><small>'+esc(p.country)+' · '+esc(p.position)+'</small><h2>'+esc(p.name)+'</h2><span>'+esc(p.club)+' · '+esc(p.league)+'</span></div><strong class="pc-ovr">'+p.ovr+'<small>OVR</small></strong></div><div class="pc-card-footer"><span>EDAD <b>'+p.age+'</b></span><span>TEMPORADA <b>'+p.season+'</b></span><span>CONFIANZA <b>'+p.confidence+'%</b></span><span>ENERGÍA <b>'+p.energy+'%</b></span></div></div><div class="pc-career-level"><div class="pc-level-emblem">LVL<br><b>'+level+'</b></div><div class="pc-level-info"><div><b>Reputación '+(p.reputation||10)+'</b><span>'+xp+' XP</span></div><i><em style="width:'+(xpIn/5)+'%"></em></i><small>Te faltan '+(500-xpIn)+' XP para el nivel '+(level+1)+'. Jugá y completá objetivos para progresar.</small></div></div><div class="pc-section-head"><div><span class="pc-kicker">TU PRÓXIMO DESAFÍO</span><h3>Objetivos de temporada</h3></div><span class="pc-season-tag">'+esc(p.league)+' · T'+p.season+'</span></div><div class="pc-quest-board">'+goalCards+'</div><div class="pc-season-panel"><div class="pc-season-panel-head"><div><span class="pc-kicker">CAMINO AL ASCENSO</span><h3>Temporada '+p.season+'</h3></div><b>'+p.month+'/10 meses</b></div><div class="pc-progress"><i><em style="width:'+(p.month*10)+'%"></em></i><small>'+ (seasonDone?"¡Temporada lista! Cerrala para conocer tu futuro.":"Siguiente fecha: "+next)+'</small></div><div class="pc-season-hint">💡 <b>Consejo:</b> las buenas calificaciones mejoran tus atributos. Cuidá tu energía entrenando y descansando.</div></div><div class="pc-section-head"><div><span class="pc-kicker">TU FICHA</span><h3>Atributos del jugador</h3></div><span class="pc-overall-pill">OVR '+p.ovr+'</span></div><div class="pc-stat-grid">'+statCards+'</div><div class="pc-career-stats"><div><b>'+p.apps+'</b><small>Partidos</small></div><div><b>'+p.goals+'</b><small>Goles</small></div><div><b>'+p.assists+'</b><small>Asistencias</small></div><div><b>'+p.trophies+'</b><small>Títulos</small></div><div><b>$'+p.money.toLocaleString("es-AR")+'</b><small>Saldo</small></div></div><div class="pc-actions"><button class="btn btn-primary" id="pc-next" '+(retired?'disabled':'')+'>'+(seasonDone?"🏆 Cerrar temporada →":"⚽ Jugar próxima fecha →")+'</button><button class="btn btn-secondary" id="pc-train" '+(retired?'disabled':'')+'>🏋️ Entrenar</button><button class="btn btn-secondary" id="pc-rest" '+(retired?'disabled':'')+'>🛌 Recuperar energía</button><button class="btn btn-secondary" id="pc-event" '+(retired?'disabled':'')+'>💬 Decisión de carrera</button><button class="btn btn-quiet" id="pc-history">📋 Historial</button><button class="btn btn-quiet" id="pc-slots">Cambiar carrera</button></div><p class="pc-muted">Tu progreso se guarda automáticamente en este navegador.</p></div>');
  $("pc-next").onclick=()=>seasonDone?closeSeason():playMonth();
- $("pc-train").onclick=train;
- $("pc-event").onclick=careerEvent;
- $("pc-history").onclick=history;
- $("pc-slots").onclick=startScreen;
+ $("pc-train").onclick=train;$("pc-rest").onclick=rest;$("pc-event").onclick=careerEvent;$("pc-history").onclick=history;$("pc-slots").onclick=startScreen;
 }
 function train(){
  const p=player(),keys=POS[p.position]||POS.Delantero;
- setView('<div class="pc-subview"><span class="pc-kicker">PLAN DE ENTRENAMIENTO</span><h2>Elegí qué mejorar</h2><p>Entrenar aumenta un atributo, pero consume energía.</p><div class="pc-training-list">'+keys.map(k=>'<button class="pc-training" data-stat="'+esc(k)+'"><span>＋</span><b>'+esc(k)+'</b><small>Mejorar '+esc(k)+'</small></button>').join("")+'</div><button class="btn btn-quiet" id="pc-cancel">Volver al vestuario</button></div>');
- document.querySelectorAll("[data-stat]").forEach(b=>b.onclick=()=>{const k=b.dataset.stat;if(p.energy<15){alert("Necesitás recuperar energía antes de entrenar.");return;}p.stats[k]=Math.min(99,p.stats[k]+(Math.random()<.3?2:1));p.energy=Math.max(0,p.energy-15);p.ovr=avg(p);save();dashboard();});
+ setView('<div class="pc-subview"><span class="pc-kicker">CENTRO DE ENTRENAMIENTO</span><h2>Elegí tu especialidad</h2><p>Mejorá un atributo en 1 punto. Cada sesión consume 15 de energía. Los atributos no superan tu potencial ('+p.potential+').</p><div class="pc-training-list">'+keys.map(k=>'<button class="pc-training" data-stat="'+esc(k)+'"><span>＋</span><b>'+esc(k)+'</b><small>Actual: '+p.stats[k]+' · '+(p.stats[k]>=p.potential?'Potencial alcanzado':'Mejorar atributo')+'</small></button>').join("")+'</div><button class="btn btn-quiet" id="pc-cancel">Volver al vestuario</button></div>');
+ document.querySelectorAll("[data-stat]").forEach(b=>b.onclick=()=>{const k=b.dataset.stat;if(p.energy<15){toast("Te falta energía. Descansá antes de entrenar.");return;}if(p.stats[k]>=p.potential){toast("Ya alcanzaste tu potencial en este atributo.");return;}p.stats[k]=Math.min(p.potential,p.stats[k]+1+(Math.random()<.25?1:0));p.energy=Math.max(0,p.energy-15);const old=p.ovr;p.ovr=avg(p);p.careerXP=(p.careerXP||0)+20;p.reputation=Math.min(99,(p.reputation||10)+1);save();if(p.ovr>old)toast("¡Subiste tu OVR! Ahora sos "+p.ovr+".");else toast("Entrenamiento completado: +20 XP.");dashboard();});
  $("pc-cancel").onclick=dashboard;
 }
+function rest(){
+ const p=player(),gain=Math.min(100-p.energy,45);
+ if(gain<=0){toast("Ya tenés la energía al máximo.");return;}
+ p.energy+=gain;p.morale=Math.min(100,p.morale+3);save();toast("Descanso completado: +"+gain+" de energía.");dashboard();
+}
 function playMonth(){
- const p=player();if(p.energy<15){p.energy=Math.min(100,p.energy+35);p.confidence=Math.max(25,p.confidence-2);save();toast("El cuerpo pidió descanso. Recuperaste energía.");dashboard();return;}
+ const p=player();if(p.energy<15){toast("No tenés energía suficiente. Usá Recuperar energía.");return dashboard();}
  const rating=Math.max(4.5,Math.min(9.8,5.4+(p.ovr-55)*.075+(p.confidence-50)*.012+(p.energy-60)*.008+(Math.random()-.48)*2));
- const goals=p.position==="Delantero"||p.position==="Extremo"?Math.max(0,Math.floor((rating-6.5)*Math.random()*1.8)):Math.random()<.12?1:0;
+ const goals=p.position==="Delantero"||p.position==="Extremo"?Math.max(0,Math.floor((rating-6.2)*Math.random()*1.8)):Math.random()<.16?1:0;
  const assists=Math.random()<(p.stats.Pase||55)/180?1:0;
- const win=rating>=6.7&&Math.random()<.58;
+ const win=rating>=6.7&&Math.random()<.58,draw=!win&&Math.random()<.45;
  p.apps++;p.goals+=goals;p.assists+=assists;if(win)p.wins++;
- p.energy=Math.max(15,p.energy-18);p.confidence=Math.max(25,Math.min(98,p.confidence+(rating>=7?5:-3)));p.morale=Math.max(20,Math.min(100,p.morale+(win?4:-3)));
- if(rating>=7.5){const k=(POS[p.position]||POS.Delantero).sort((a,b)=>p.stats[b]-p.stats[a])[0];p.stats[k]=Math.min(99,p.stats[k]+1);p.ovr=avg(p);}
- p.history.push({season:p.season,month:p.month+1,rating:Number(rating.toFixed(1)),goals,assists,win});
+ p.energy=Math.max(0,p.energy-18);p.confidence=Math.max(25,Math.min(98,p.confidence+(rating>=7?5:-3)));p.morale=Math.max(20,Math.min(100,p.morale+(win?4:draw?1:-3)));
+ let improved="";if(rating>=7.5){const k=keysForPosition(p).sort((a,b)=>p.stats[b]-p.stats[a])[0];if(p.stats[k]<p.potential){p.stats[k]=Math.min(p.potential,p.stats[k]+1);improved=" ¡Mejoraste "+k+"!";}p.ovr=avg(p);}
+ const earned=35+Math.round(rating*5)+(win?30:0)+goals*12+assists*8;p.careerXP=(p.careerXP||0)+earned;p.reputation=Math.min(99,(p.reputation||10)+(rating>=7.5?2:win?1:0));
+ p.history.push({season:p.season,month:p.month+1,rating:Number(rating.toFixed(1)),goals,assists,win,draw,xp:earned});
  p.month++;save();
- const result=rating>=7.5?"¡Actuación destacada! Tu entrenador quedó impresionado.":rating<6?"Mes complicado. Vas a tener que recuperar tu lugar.":"Cumpliste y sumaste minutos.";
- setView('<div class="pc-match-report"><span class="pc-kicker">INFORME DEL MES · '+p.season+'</span><h2>'+esc(["Agosto","Septiembre","Octubre","Noviembre","Diciembre","Enero","Febrero","Marzo","Abril","Mayo"][p.month-1])+'</h2><div class="pc-rating">'+rating.toFixed(1)+'<small>CALIFICACIÓN</small></div><div class="pc-report-line"><span>Resultado</span><b>'+(win?"Victoria":rating<6?"Derrota":"Empate")+'</b></div><div class="pc-report-line"><span>Goles</span><b>'+goals+'</b></div><div class="pc-report-line"><span>Asistencias</span><b>'+assists+'</b></div><div class="pc-report-line"><span>Confianza del DT</span><b>'+p.confidence+'%</b></div><p class="pc-event-copy">'+result+'</p><button class="btn btn-primary" id="pc-report-ok">Continuar →</button></div>');
+ const result=win?"Victoria":draw?"Empate":"Derrota";
+ const feedback=rating>=7.5?"¡Figura del partido! El cuerpo técnico quedó impresionado.":rating<6?"Partido difícil. Entrená para recuperar tu mejor nivel.":"Buen trabajo. Seguí sumando minutos y experiencia.";
+ setView('<div class="pc-match-report"><span class="pc-kicker">INFORME DE PARTIDO · TEMPORADA '+p.season+'</span><h2>'+esc(["Agosto","Septiembre","Octubre","Noviembre","Diciembre","Enero","Febrero","Marzo","Abril","Mayo"][p.month-1])+'</h2><div class="pc-result-banner '+(win?'is-win':draw?'is-draw':'is-loss')+'"><span>'+ (win?'🏆':draw?'🤝':'⚡')+'</span><b>'+result+'</b><small>Tu rendimiento en la fecha</small></div><div class="pc-rating">'+rating.toFixed(1)+'<small>CALIFICACIÓN</small></div><div class="pc-report-grid"><div><b>'+goals+'</b><small>Goles</small></div><div><b>'+assists+'</b><small>Asistencias</small></div><div><b>'+p.confidence+'%</b><small>Confianza DT</small></div><div><b>+'+earned+'</b><small>Experiencia XP</small></div></div><p class="pc-event-copy">'+feedback+improved+'</p><button class="btn btn-primary" id="pc-report-ok">Continuar →</button></div>');
  $("pc-report-ok").onclick=dashboard;
 }
+function keysForPosition(p){return POS[p.position]||POS.Delantero;}
 function closeSeason(){
- const p=player();const seasonGoals=p.history.filter(h=>h.season===p.season).reduce((n,h)=>n+h.goals,0);
- const promoted=p.ovr>=65&&p.wins>=4&&Math.random()<.62;
- const old=p.league;
+ const p=player(),base=p.seasonStart||{apps:0,goals:0,assists:0,wins:0};
+ const played=p.apps-base.apps,seasonGoals=p.goals-base.goals,seasonWins=p.wins-base.wins,seasonAssists=p.assists-base.assists;
+ const objectives=[{name:"Sumá minutos",v:played,target:5,reward:120},{name:"Goleador",v:seasonGoals,target:3,reward:160},{name:"Jugador de equipo",v:seasonAssists,target:2,reward:130},{name:"Mentalidad ganadora",v:seasonWins,target:3,reward:150}];
+ const completed=objectives.filter(o=>o.v>=o.target);const bonus=completed.reduce((n,o)=>n+o.reward,0);
+ const promoted=p.ovr>=65&&seasonWins>=4&&Math.random()<.62,old=p.league;
  if(promoted){p.league=p.league==="Primera D"?"Primera C":p.league==="Primera C"?"Primera B":p.league==="Primera B"?"Primera Nacional":p.league==="Primera Nacional"?"Primera":"Primera";p.club=CLUBS[Math.floor(Math.random()*CLUBS.length)];}
- p.season++;p.month=0;p.age++;p.energy=100;p.confidence=Math.min(90,p.confidence+8);p.money+=Math.max(400,p.ovr*18);if(seasonGoals>=8){p.awards++;p.trophies+=Math.random()<.25?1:0;}
+ p.season++;p.month=0;p.age++;p.energy=100;p.confidence=Math.min(90,p.confidence+8);p.money+=Math.max(400,p.ovr*18);p.careerXP=(p.careerXP||0)+bonus+100;if(seasonGoals>=8){p.awards++;p.trophies+=Math.random()<.25?1:0;}
+ p.seasonStart={apps:p.apps,goals:p.goals,assists:p.assists,wins:p.wins};
  const msg=promoted?"¡Ascendiste! "+old+" → "+p.league+".":"Terminaste la temporada en "+p.league+".";
- save();setView('<div class="pc-match-report"><span class="pc-kicker">FIN DE TEMPORADA</span><h2>Temporada '+(p.season-1)+' completada</h2><div class="pc-season-summary"><b>'+p.ovr+' OVR</b><span>'+p.apps+' partidos · '+p.goals+' goles · '+p.assists+' asistencias</span></div><p class="pc-event-copy">'+msg+'</p><p>Nuevo contrato: $'+p.money.toLocaleString("es-AR")+' disponibles. Tu carrera continúa.</p><button class="btn btn-primary" id="pc-season-ok">Comenzar temporada '+p.season+' →</button></div>');
+ save();setView('<div class="pc-match-report"><span class="pc-kicker">CIERRE DE TEMPORADA</span><h2>¡Temporada completada!</h2><div class="pc-season-summary"><b>'+p.ovr+' OVR</b><span>'+played+' partidos · '+seasonGoals+' goles · '+seasonAssists+' asistencias</span></div><div class="pc-season-awards"><b>Objetivos cumplidos: '+completed.length+'/4</b><strong>+'+(bonus+100)+' XP</strong></div><div class="pc-season-objectives">'+objectives.map(o=>'<div class="pc-season-objective"><span>'+(o.v>=o.target?'✓':'○')+' '+o.name+'</span><b>'+Math.min(o.v,o.target)+'/'+o.target+'</b></div>').join("")+'</div><p class="pc-event-copy">'+msg+'</p><p>Recibiste tu nuevo salario y recuperaste toda la energía. ¡A preparar la próxima temporada!</p><button class="btn btn-primary" id="pc-season-ok">Comenzar temporada '+p.season+' →</button></div>');
  $("pc-season-ok").onclick=dashboard;
 }
 const EVENTS=[
