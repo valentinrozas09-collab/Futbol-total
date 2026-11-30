@@ -2,7 +2,9 @@
   const difficultyEl = document.getElementById("memory-difficulty");
   const gridEl = document.getElementById("memory-grid");
   const movesEl = document.getElementById("memory-moves");
-  const pairsEl = document.getElementById("memory-pairs");\n  const bestEl = document.getElementById("memory-best");\n  const BEST_KEY = "futbolTotal.memory.bestMoves";
+  const pairsEl = document.getElementById("memory-pairs");
+  const bestEl = document.getElementById("memory-best");
+  const BEST_KEY = "futbolTotal.memory.bestMoves";
   const resultEl = document.getElementById("memory-result");
   const restartBtn = document.getElementById("btn-memory-restart");
 
@@ -48,9 +50,17 @@
     }
   }
 
+  function bestMoves() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(BEST_KEY) || "{}");
+      return Number(saved[currentDifficulty.key]) || 0;
+    } catch (e) { return 0; }
+  }
+
   function updateStats() {
     movesEl.textContent = String(moves);
     pairsEl.textContent = `${matchedCount}/${currentDifficulty.pairs}`;
+    if (bestEl) bestEl.textContent = bestMoves() ? `${bestMoves()} mov.` : "—";
   }
 
   function renderGrid() {
@@ -100,7 +110,17 @@
   }
 
   function endGame() {
-    resultEl.textContent = `¡Ganaste en ${moves} movimientos!`;
+    const previousBest = bestMoves();
+    const isRecord = !previousBest || moves < previousBest;
+    if (isRecord) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(BEST_KEY) || "{}");
+        saved[currentDifficulty.key] = moves;
+        localStorage.setItem(BEST_KEY, JSON.stringify(saved));
+      } catch (e) {}
+    }
+    updateStats();
+    resultEl.textContent = isRecord ? `🏆 ¡Nuevo récord! Completaste ${currentDifficulty.pairs} pares en ${moves} movimientos.` : `¡Ganaste en ${moves} movimientos! Tu récord es ${previousBest}. ¿Podés superarlo?`;
     resultEl.className = "guess-result win";
     restartBtn.hidden = false;
   }
