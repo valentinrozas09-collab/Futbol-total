@@ -2,7 +2,7 @@
   const difficultyEl = document.getElementById("memory-difficulty");
   const gridEl = document.getElementById("memory-grid");
   const movesEl = document.getElementById("memory-moves");
-  const pairsEl = document.getElementById("memory-pairs");
+  const pairsEl = document.getElementById("memory-pairs");\n  const bestEl = document.getElementById("memory-best");\n  const BEST_KEY = "futbolTotal.memory.bestMoves";
   const resultEl = document.getElementById("memory-result");
   const restartBtn = document.getElementById("btn-memory-restart");
 
