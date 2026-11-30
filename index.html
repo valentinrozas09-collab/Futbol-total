@@ -23,6 +23,7 @@
     <button id="mode-grid" class="mode-btn" type="button">Grid</button>
     <button id="mode-connections" class="mode-btn" type="button">Conexiones</button>
     <button id="mode-link" class="mode-btn" type="button">Cadena</button>
+    <button id="mode-career" class="mode-btn" type="button">Carrera</button>
   </nav>
   <div id="player-progress" class="player-progress" aria-live="polite"></div>
 </header>
@@ -395,6 +396,13 @@
 
 </main>
 
+<main id="app-career" hidden>
+  <section id="career-screen" class="screen active pc-screen">
+    <div class="pc-page-heading"><div><span class="pc-kicker">MODO CARRERA · JUGADOR</span><h2>Tu camino al fútbol grande</h2><p class="subtitle">Creá tu jugador, competí mes a mes y escribí tu propia historia.</p></div><span class="pc-ball">⚽</span></div>
+    <div id="career-content"></div>
+  </section>
+</main>
+
 <footer>
   <p>Proyecto inspirado en <a href="https://7a0.com.br/es" target="_blank" rel="noopener">7a0.com.br</a> — hecho con HTML/CSS/JS.</p>
 </footer>
@@ -412,5 +420,6 @@
 <script src="link.js?v=23"></script>
 <script src="mode-switch.js?v=23"></script>
 <script src="progress.js?v=1"></script>
+<script src="career.js?v=1"></script>
 </body>
 </html>
