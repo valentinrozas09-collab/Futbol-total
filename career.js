@@ -92,6 +92,5 @@ function history(){
 }
 function toast(msg){const el=document.createElement("div");el.className="pc-toast";el.textContent=msg;document.body.appendChild(el);setTimeout(()=>el.remove(),2300);}
 document.addEventListener("career:shown",startScreen);
-document.addEventListener("click",e=>{if(e.target.closest("#mode-career"))document.dispatchEvent(new CustomEvent("career:shown"));});
 if($("app-career")&&!$("app-career").hidden)startScreen();
 })();
