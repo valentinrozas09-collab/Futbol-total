@@ -100,7 +100,6 @@ function careerEvent(e){
  const p=player();
  setView('<div class="pc-subview pc-surprise-event"><span class="pc-kicker">⚡ EVENTO ALEATORIO · FUERA DE LA CANCHA</span><h2>¡Oportunidad inesperada!</h2><p class="pc-event-intro">En medio de la temporada apareció una situación que puede cambiar tu camino. Leé las opciones y elegí cómo actuar.</p><p class="pc-event-copy">'+e.q+'</p><div class="pc-choice-list"><button class="pc-choice" data-choice="0"><small>OPCIÓN A</small>'+e.a+'</button><button class="pc-choice" data-choice="1"><small>OPCIÓN B</small>'+e.b+'</button></div></div>');
  document.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>{const ok=Number(b.dataset.choice)===e.good;p.confidence=Math.max(20,Math.min(99,p.confidence+(ok?7:-5)));p.morale=Math.max(20,Math.min(100,p.morale+(ok?5:-4)));p.money+=ok?100:0;p.lastEvent=e.q;save();setView('<div class="pc-match-report"><span class="pc-kicker">DECISIÓN REGISTRADA</span><h2>'+(ok?"Buena decisión":"No salió como esperabas")+'</h2><p>'+ (ok?"Tu entorno valora tu actitud.":"La decisión generó algunas dudas en el cuerpo técnico.")+'</p><button class="btn btn-primary" id="pc-event-ok">Volver</button></div>');$("pc-event-ok").onclick=dashboard;});
- $("pc-cancel").onclick=dashboard;
 }
 function history(){
  const p=player(),rows=p.history.slice().reverse().slice(0,20).map(h=>'<div class="pc-history-row"><span>T'+h.season+' · Mes '+h.month+'</span><b>'+h.rating.toFixed(1)+'</b><small>'+(h.goals?'⚽ '+h.goals:'—')+' '+(h.assists?'· 🎯 '+h.assists:'')+'</small></div>').join("");
