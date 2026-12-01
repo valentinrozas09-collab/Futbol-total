@@ -1,4 +1,6 @@
 (function () {
+  const ftEmit = (type, detail) => document.dispatchEvent(new CustomEvent("ft:" + type, { detail: Object.assign({ mode: "draft" }, detail || {}) }));
+  window.FT_HOOKS = window.FT_HOOKS || {};
   const SQUAD_SIZE = 11;
   const KNOCKOUT_STAGES = [
     { key: "R16", label: "Octavos de Final" },
@@ -461,7 +463,13 @@
     if (spinTeam) renderTeamPickerList(spinTeam);
   });
 
-  btnSpin.addEventListener("click", renderPlayerOptions);
+  btnSpin.addEventListener("click", () => renderPlayerOptions(false));
+
+  // Comodín "Cambio táctico": nuevas opciones tomadas de los mejores valorados.
+  window.FT_HOOKS.draft = {
+    canSwap: () => !!requiredCounts && squad.length < SQUAD_SIZE && document.getElementById("screen-draft").classList.contains("active"),
+    useSwap: () => renderPlayerOptions(true),
+  };
 
   function nextDraftPosition() {
     if (!requiredCounts) return null;
@@ -469,12 +477,16 @@
     return POSITION_ORDER.find((pos) => filled[pos] < requiredCounts[pos]) || null;
   }
 
-  function renderPlayerOptions() {
+  function renderPlayerOptions(premium) {
     if (!draftPlayerOptions) return;
     const nextPosition = nextDraftPosition();
     const full = squad.length >= SQUAD_SIZE;
     const candidates = pool.filter((p) => !isInSquad(p) && (!nextPosition || positionOf(p) === nextPosition));
-    const picked = shuffle(candidates).slice(0, 5).sort((a, b) => ratingOf(b) - ratingOf(a));
+    // premium === true (comodín "Cambio táctico"): las opciones salen del 30% mejor valorado.
+    const source = premium === true
+      ? candidates.slice().sort((a, b) => ratingOf(b) - ratingOf(a)).slice(0, Math.max(5, Math.ceil(candidates.length * 0.3)))
+      : candidates;
+    const picked = shuffle(source).slice(0, 5).sort((a, b) => ratingOf(b) - ratingOf(a));
 
     const positionSingular = { GK: "arquero", DF: "defensor", MF: "mediocampista", FW: "delantero" };
     draftPickTitle.textContent = full ? "¡Once completo!" : nextPosition ? `Elegí un ${positionSingular[nextPosition]}` : "Elegí tu próximo jugador";
@@ -1051,6 +1063,7 @@
     btnNextMatch.disabled = true;
     matchPreview.innerHTML = "";
     resultTitle.className = champion ? "win" : "lose";
+    ftEmit(champion ? "win" : "lose", { difficulty: aiDifficulty, champion: !!champion, perfect: record.losses === 0 && record.draws === 0 });
     if (champion) {
       const perfect = record.losses === 0 && record.draws === 0;
       resultTitle.textContent = perfect ? "¡Campeón! Racha perfecta 7 a 0" : "¡Campeón del Mundial!";

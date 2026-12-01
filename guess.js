@@ -1,5 +1,8 @@
 (function () {
   const MAX_ATTEMPTS = 8;
+  const ftEmit = (type, detail) => document.dispatchEvent(new CustomEvent("ft:" + type, { detail: Object.assign({ mode: "guess" }, detail || {}) }));
+  window.FT_HOOKS = window.FT_HOOKS || {};
+
 
   const editionPicker = document.getElementById("guess-edition-picker");
   const subtitleEl = document.getElementById("guess-subtitle");
@@ -24,6 +27,7 @@
   let activeHints = [];
   let revealedHintTexts = [];
   const HINTS_PER_GAME = 5;
+  let revealedLetters = new Set();
 
   function stripAccents(str) {
     return str.normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -103,6 +107,26 @@
   }
 
   hintBtn.addEventListener("click", revealHint);
+
+  // Comodín "Cambio táctico": revela una letra extra (posición aún no revelada por el comodín).
+  function pendingLetterIndexes() {
+    if (!target) return [];
+    const letters = stripAccents(target.name).replace(/[^a-zA-Z]/g, "");
+    const out = [];
+    for (let i = 0; i < letters.length; i++) if (!revealedLetters.has(i)) out.push(i);
+    return out;
+  }
+  window.FT_HOOKS.guess = {
+    canSwap: () => initialized && !gameOver && pendingLetterIndexes().length > 0,
+    useSwap: () => {
+      const pending = pendingLetterIndexes();
+      const idx = pending[Math.floor(Math.random() * pending.length)];
+      const letters = stripAccents(target.name).replace(/[^a-zA-Z]/g, "");
+      revealedLetters.add(idx);
+      revealedHintTexts.push(`🔄 Cambio táctico: la letra ${idx + 1} (sin contar espacios) es "${letters[idx].toUpperCase()}"`);
+      renderHints();
+    },
+  };
 
   function letterTiles(guessName, targetName) {
     const guessChars = guessName.split("");
@@ -255,6 +279,7 @@
     editionLocked = false;
     hintsRevealed = 0;
     revealedHintTexts = [];
+    revealedLetters = new Set();
     activeHints = pickActiveHints();
     tbody.innerHTML = "";
     resultEl.textContent = "";
@@ -320,9 +345,11 @@
     if (won) {
       resultEl.textContent = `¡Correcto! Era ${target.name} (${target.team}).`;
       resultEl.className = "guess-result win";
+      ftEmit("win", { attempts: attemptsUsed + 1 });
     } else {
       resultEl.textContent = `Se acabaron los intentos. Era ${target.name} (${target.team}).`;
       resultEl.className = "guess-result lose";
+      ftEmit("lose");
     }
   }
 
@@ -361,6 +388,7 @@
     }
 
     attemptsUsed++;
+    ftEmit("error");
     document.getElementById("guess-remaining").textContent = String(MAX_ATTEMPTS - attemptsUsed);
     if (attemptsUsed >= MAX_ATTEMPTS) endGame(false);
   }

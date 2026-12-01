@@ -11,6 +11,9 @@
   const resultEl = document.getElementById("link-result");
   const newBtn = document.getElementById("btn-link-new");
 
+  const ftEmit = (type, detail) => document.dispatchEvent(new CustomEvent("ft:" + type, { detail: Object.assign({ mode: "link" }, detail || {}) }));
+  window.FT_HOOKS = window.FT_HOOKS || {};
+
   const MAX_HINTS = 3;
 
   let graph = {};
@@ -157,6 +160,7 @@
     hintBtn.disabled = true;
     renderChain();
     showMessage(`¡Llegaste a ${target} en ${chain.length - 1} pasos! (camino más corto: ${optimalLength})`, "win");
+    ftEmit("win", { mistakes, steps: chain.length - 1, optimal: optimalLength });
   }
 
   function afterMove() {
@@ -185,6 +189,7 @@
     const current = chain[chain.length - 1];
     if (!graph[current] || !graph[current].has(match)) {
       mistakes++;
+      ftEmit("error");
       showMessage(`${match} no compartió grupo con ${current} en ningún Mundial.`, "error");
       renderStats();
       return;
@@ -228,6 +233,16 @@
   }
 
   newBtn.addEventListener("click", startRound);
+
+  // Comodín "El VAR": anula un error registrado en la cadena.
+  window.FT_HOOKS.link = {
+    canVar: () => initialized && !gameOver && mistakes > 0,
+    useVar: () => {
+      mistakes--;
+      showMessage("📺 El VAR revisó la jugada: se anuló un error.", "");
+      renderStats();
+    },
+  };
 
   function init() {
     if (initialized) return;

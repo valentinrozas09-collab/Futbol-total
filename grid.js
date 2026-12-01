@@ -1,4 +1,6 @@
 (function () {
+  const ftEmit = (type, detail) => document.dispatchEvent(new CustomEvent("ft:" + type, { detail: Object.assign({ mode: "grid" }, detail || {}) }));
+  window.FT_HOOKS = window.FT_HOOKS || {};
   const boardEl = document.getElementById("grid-board");
   const scoreEl = document.getElementById("grid-score");
   const bestEl = document.getElementById("grid-best");
@@ -299,6 +301,7 @@
     renderBoard();
     updateScore();
     saveDailyState();
+    ftEmit(cell.correct ? "correct" : "error");
 
     if (cells.every((c) => c.locked)) endGame();
   }
@@ -408,6 +411,7 @@
     const newBest = saveBestIfHigher(difficulty, correct);
     bestEl.textContent = `${newBest}/9`;
     refreshShare();
+    ftEmit(correct >= 5 ? "win" : "lose", { correct, perfect: correct === 9, difficulty });
   }
 
   function buildCellsFrom(picked) {
