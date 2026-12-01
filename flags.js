@@ -21,6 +21,9 @@
   const timeClassicBtn = document.getElementById("flags-time-classic");
   const timeTimedBtn = document.getElementById("flags-time-timed");
 
+  const ftEmit = (type, detail) => document.dispatchEvent(new CustomEvent("ft:" + type, { detail: Object.assign({ mode: "flags" }, detail || {}) }));
+  window.FT_HOOKS = window.FT_HOOKS || {};
+
   const BEST_STREAK_KEY = "futbolTotal.flags.bestStreak";
   const BEST_TIMED_KEY = "futbolTotal.flags.bestTimed";
   const TIMED_SECONDS = 60;
@@ -181,10 +184,12 @@
       }
       feedbackEl.textContent = `¡Correcto! Es ${target}.`;
       feedbackEl.className = "guess-result win";
+      ftEmit("correct", { streak, timed: timeMode === "timed" });
     } else {
       streak = 0;
       feedbackEl.textContent = `Incorrecto. Era ${target}.`;
       feedbackEl.className = "guess-result lose";
+      ftEmit("error", { timed: timeMode === "timed" });
     }
 
     if (revealButtons) revealButtons();
@@ -250,6 +255,7 @@
     timeLeft = TIMED_SECONDS;
     timerEl.textContent = String(timeLeft);
     resumeTimer();
+    ftEmit("timer", { phase: "start" });
   }
 
   function endTimedRun() {
@@ -267,6 +273,7 @@
     feedbackEl.className = "guess-result " + (isRecord ? "win" : "");
     restartTimedBtn.hidden = false;
     renderStats();
+    ftEmit("timer", { phase: "end", correct, record: isRecord });
   }
 
   restartTimedBtn.addEventListener("click", resetSession);

@@ -9,6 +9,9 @@
   const deselectBtn = document.getElementById("btn-connections-deselect");
   const newBtn = document.getElementById("btn-connections-new");
 
+  const ftEmit = (type, detail) => document.dispatchEvent(new CustomEvent("ft:" + type, { detail: Object.assign({ mode: "connections" }, detail || {}) }));
+  window.FT_HOOKS = window.FT_HOOKS || {};
+
   const GROUP_COLORS = ["c1", "c2", "c3", "c4"];
   const MAX_MISTAKES = 4;
 
@@ -113,6 +116,7 @@
       : "Se acabaron los intentos. Se revelaron los grupos.";
     messageEl.className = "guess-result " + (won ? "win" : "lose");
     renderBoard();
+    ftEmit(won ? "win" : "lose", { mistakesUsed: MAX_MISTAKES - mistakesLeft });
   }
 
   function submitSelection() {
@@ -133,6 +137,7 @@
       messageEl.textContent = "";
       messageEl.className = "guess-result";
       renderSolved();
+      ftEmit("correct");
       if (tiles.length === 0) {
         endGame(true);
         return;
@@ -142,6 +147,7 @@
       letters.forEach((l) => (counts[l] = (counts[l] || 0) + 1));
       const closeCall = Object.values(counts).some((c) => c === 3);
       mistakesLeft--;
+      ftEmit("error");
       messageEl.textContent = closeCall ? "¡Cerca! Tres de las cuatro fichas van juntas." : "Ese grupo no es correcto.";
       messageEl.className = "guess-result error";
       selected.forEach((t) => (t.flash = "wrong"));
@@ -185,6 +191,18 @@
     renderBoard();
   });
   newBtn.addEventListener("click", startRound);
+
+  // Comodín "El VAR": anula el último error cometido (devuelve una vida).
+  window.FT_HOOKS.connections = {
+    canVar: () => initialized && !gameOver && mistakesLeft < MAX_MISTAKES,
+    useVar: () => {
+      mistakesLeft++;
+      messageEl.textContent = "📺 El VAR revisó la jugada: se anuló un error.";
+      messageEl.className = "guess-result";
+      renderStats();
+      renderBoard();
+    },
+  };
 
   function init() {
     if (initialized) return;

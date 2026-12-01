@@ -10,6 +10,7 @@
 <meta property="og:description" content="Armá equipos, adiviná jugadores y disfrutá desafíos futbolísticos inspirados en los Mundiales.">
 <title>Fútbol Total — Juegos y desafíos de fútbol</title>
 <link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="extras.css?v=1">
 </head>
 <body>
 
@@ -24,8 +25,10 @@
     <button id="mode-connections" class="mode-btn" type="button">Conexiones</button>
     <button id="mode-link" class="mode-btn" type="button">Cadena</button>
     <button id="mode-career" class="mode-btn" type="button">Carrera</button>
+    <button id="mode-museum" class="mode-btn" type="button">🏛️ Mi Museo</button>
   </nav>
   <div id="player-progress" class="player-progress" aria-live="polite"></div>
+  <div id="ft-hud" class="ft-hud" aria-live="polite"></div>
 </header>
 
 <main id="app-draft">
@@ -403,7 +406,15 @@
   </section>
 </main>
 
+<main id="app-museum" hidden>
+  <section id="museum-screen" class="screen active ft-museum">
+    <div class="ft-museum-head"><span class="eyebrow">TU HISTORIA EN FÚTBOL TOTAL</span><h2>Mi Museo · Vitrina</h2><p class="subtitle">Estadísticas, trofeos y tu lugar entre los DTs históricos.</p></div>
+    <div id="museum-content"></div>
+  </section>
+</main>
+
 <footer>
+  <p><button id="btn-contact" class="ft-contact-link" type="button">✉️ Contacto</button></p>
   <p>Proyecto inspirado en <a href="https://7a0.com.br/es" target="_blank" rel="noopener">7a0.com.br</a> — hecho con HTML/CSS/JS.</p>
 </footer>
 
@@ -411,15 +422,16 @@
 <script src="data/confederaciones.js?v=23"></script>
 <script src="data/banderas.js?v=23"></script>
 <script src="data/ratings.js?v=23"></script>
-<script src="game.js?v=23"></script>
-<script src="guess.js?v=23"></script>
-<script src="flags.js?v=23"></script>
-<script src="memory.js?v=24"></script>
-<script src="grid.js?v=23"></script>
-<script src="connections.js?v=23"></script>
-<script src="link.js?v=23"></script>
-<script src="mode-switch.js?v=25"></script>
+<script src="game.js?v=24"></script>
+<script src="guess.js?v=24"></script>
+<script src="flags.js?v=24"></script>
+<script src="memory.js?v=25"></script>
+<script src="grid.js?v=24"></script>
+<script src="connections.js?v=24"></script>
+<script src="link.js?v=24"></script>
+<script src="mode-switch.js?v=26"></script>
 <script src="progress.js?v=1"></script>
 <script src="career.js?v=3"></script>
+<script src="extras.js?v=1"></script>
 </body>
 </html>

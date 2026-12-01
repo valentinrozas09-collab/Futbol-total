@@ -8,6 +8,9 @@
   const resultEl = document.getElementById("memory-result");
   const restartBtn = document.getElementById("btn-memory-restart");
 
+  const ftEmit = (type, detail) => document.dispatchEvent(new CustomEvent("ft:" + type, { detail: Object.assign({ mode: "memory" }, detail || {}) }));
+  window.FT_HOOKS = window.FT_HOOKS || {};
+
   const DIFFICULTIES = [
     { key: "easy", label: "6 pares", pairs: 6, cols: 4 },
     { key: "medium", label: "8 pares", pairs: 8, cols: 4 },
@@ -98,6 +101,7 @@
         if (matchedCount === currentDifficulty.pairs) endGame();
       } else {
         locked = true;
+        ftEmit("error");
         setTimeout(() => {
           a.flipped = false;
           b.flipped = false;
@@ -123,6 +127,7 @@
     resultEl.textContent = isRecord ? `🏆 ¡Nuevo récord! Completaste ${currentDifficulty.pairs} pares en ${moves} movimientos.` : `¡Ganaste en ${moves} movimientos! Tu récord es ${previousBest}. ¿Podés superarlo?`;
     resultEl.className = "guess-result win";
     restartBtn.hidden = false;
+    ftEmit("win", { moves, pairs: currentDifficulty.pairs, difficulty: currentDifficulty.key, perfect: moves === currentDifficulty.pairs });
   }
 
   function startGame() {
