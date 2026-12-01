@@ -1,0 +1,459 @@
+/* =====================================================================
+   Fútbol Total — Tema "Noche Mundialista" (capa 100% visual)
+   Se carga después de style.css y extras.css. No depende de ningún JS:
+   solo redefine apariencia sobre las clases existentes.
+   ===================================================================== */
+
+:root {
+  --ft-gold: #ffd700;
+  --ft-gold-soft: #f3d27a;
+  --ft-gold-deep: #a8791c;
+  --ft-emerald: #2ee68a;
+  --ft-emerald-deep: #0f8a4c;
+  --ft-white: #ffffff;
+  --ft-ink: #050f09;
+  --ft-pitch: #0d2818;
+  --ft-line: rgba(255, 255, 255, .04);
+  --ft-panel: linear-gradient(160deg, rgba(14, 44, 27, .94), rgba(5, 18, 11, .97));
+  --ft-border: rgba(243, 210, 122, .28);
+  --ft-display: "Oswald", "Teko", "Arial Narrow", sans-serif;
+  --ft-number: "Teko", "Oswald", "Arial Narrow", sans-serif;
+  --ft-text: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  /* Capa holográfica reutilizable (se desplaza al hacer hover) */
+  --ft-holo: linear-gradient(115deg,
+      transparent 20%,
+      rgba(255, 255, 255, .0) 30%,
+      rgba(255, 240, 180, .38) 42%,
+      rgba(160, 255, 220, .28) 48%,
+      rgba(190, 170, 255, .26) 54%,
+      rgba(255, 255, 255, .0) 64%,
+      transparent 80%);
+}
+
+/* ---------------------------------------------------------------------
+   1. Atmósfera de estadio nocturno
+   --------------------------------------------------------------------- */
+html { background: var(--ft-ink); }
+body {
+  font-family: var(--ft-text);
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 45%, var(--ft-pitch) 0%, #0a1f13 45%, var(--ft-ink) 100%) fixed;
+}
+/* Césped a franjas + dibujo de la cancha (líneas blancas translúcidas) */
+body::before {
+  opacity: 1;
+  background:
+    /* línea de mitad de cancha */
+    linear-gradient(90deg, transparent calc(50% - 1px), var(--ft-line) calc(50% - 1px), var(--ft-line) calc(50% + 1px), transparent calc(50% + 1px)),
+    /* círculo central */
+    radial-gradient(circle at 50% 55%, transparent 0 129px, var(--ft-line) 130px 132px, transparent 133px),
+    /* punto central */
+    radial-gradient(circle at 50% 55%, rgba(255,255,255,.06) 0 4px, transparent 5px),
+    /* áreas grandes (izquierda y derecha) */
+    linear-gradient(var(--ft-line), var(--ft-line)) left 0 top 30% / 16% 2px no-repeat,
+    linear-gradient(var(--ft-line), var(--ft-line)) left 0 top 80% / 16% 2px no-repeat,
+    linear-gradient(var(--ft-line), var(--ft-line)) left 16% top 30% / 2px 50% no-repeat,
+    linear-gradient(var(--ft-line), var(--ft-line)) right 0 top 30% / 16% 2px no-repeat,
+    linear-gradient(var(--ft-line), var(--ft-line)) right 0 top 80% / 16% 2px no-repeat,
+    linear-gradient(var(--ft-line), var(--ft-line)) right 16% top 30% / 2px 50% no-repeat,
+    /* franjas de corte de césped */
+    repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 90px, rgba(0,0,0,.05) 90px 180px);
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+/* Reflectores: resplandor superior + viñeta de estadio */
+body::after {
+  background:
+    radial-gradient(ellipse 38% 26% at 12% -4%, rgba(235, 255, 240, .13), transparent 70%),
+    radial-gradient(ellipse 38% 26% at 88% -4%, rgba(235, 255, 240, .13), transparent 70%),
+    radial-gradient(ellipse 70% 30% at 50% -8%, rgba(255, 244, 200, .10), transparent 75%),
+    radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, .45) 100%);
+}
+
+/* ---------------------------------------------------------------------
+   2. Tipografía de transmisión
+   --------------------------------------------------------------------- */
+h1, h2, h3, .screen h2, .eyebrow, .difficulty-label, .pc-kicker {
+  font-family: var(--ft-display);
+}
+.screen h2 {
+  font-weight: 700;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  color: var(--ft-white);
+  text-shadow: 0 2px 0 rgba(0,0,0,.35), 0 0 28px rgba(255, 215, 0, .12);
+}
+.screen h3 { letter-spacing: .02em; }
+.screen .subtitle { font-family: var(--ft-text); }
+.eyebrow, .pc-kicker { letter-spacing: .18em; color: var(--ft-gold-soft); }
+
+/* Números grandes estilo dorsal */
+.score, .fc-card-top strong, .ft-kpi b, .pc-ovr, .pc-rating, .draft-progress strong,
+.flag-stats strong, .memory-stats strong, .grid-stats strong, .connections-stats strong,
+.link-stats strong, .edition-card .year, .career-stat b, .pc-stat b, .pc-career-stats b,
+.progress-level b, .ft-hud-item strong {
+  font-family: var(--ft-number);
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+/* Encabezado como logo oficial de torneo */
+.topbar {
+  background:
+    linear-gradient(180deg, rgba(3, 12, 7, .92), rgba(5, 18, 11, .78));
+  border-bottom: 1px solid rgba(255, 215, 0, .22);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+}
+.brand-lockup { gap: 14px; }
+/* Escudo: silueta dorada (fondo) + campo verde interior (::before) + estrella (::after) */
+.brand-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 66px;
+  padding: 10px 0 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--ft-white);
+  font-family: var(--ft-display);
+  font-style: normal;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  clip-path: polygon(50% 0, 100% 12%, 100% 58%, 50% 100%, 0 58%, 0 12%);
+  background: linear-gradient(160deg, #fff3b0, var(--ft-gold) 40%, var(--ft-gold-deep));
+  box-shadow: none;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)) drop-shadow(0 0 10px rgba(255, 215, 0, .3));
+  text-shadow: 0 2px 4px rgba(0, 0, 0, .55);
+}
+.brand-mark::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  clip-path: polygon(50% 0, 100% 12%, 100% 58%, 50% 100%, 0 58%, 0 12%);
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 6px, transparent 6px 12px),
+    linear-gradient(160deg, #1fbf6c 0%, #0b6a39 55%, #063d21 100%);
+}
+.brand-mark::after {
+  content: "\2605";
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--ft-gold);
+  font-size: .6rem;
+  line-height: 1;
+  text-shadow: 0 0 6px rgba(255, 215, 0, .8);
+}
+.logo {
+  font-family: var(--ft-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  color: var(--ft-white);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .4), 0 0 22px rgba(255, 255, 255, .12);
+}
+.logo .dash {
+  color: var(--ft-gold);
+  background: linear-gradient(180deg, #fff6c2, var(--ft-gold) 55%, #c99a1e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 6px rgba(255, 215, 0, .25));
+}
+.brand-kicker {
+  font-family: var(--ft-display);
+  color: var(--ft-gold-soft);
+  letter-spacing: .32em;
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------------
+   3. Menú de juegos tipo "zócalo de TV"
+   --------------------------------------------------------------------- */
+.mode-switch {
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-bottom: 2px solid var(--ft-gold);
+  border-radius: 12px 12px 4px 4px;
+  background: rgba(3, 12, 7, .62);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.mode-switch .mode-btn {
+  position: relative;
+  font-family: var(--ft-display);
+  font-weight: 500;
+  font-size: .86rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #b9cfc0;
+  border-radius: 8px;
+}
+.mode-switch .mode-btn:hover:not(.active) {
+  color: var(--ft-white);
+  background: rgba(255, 255, 255, .06);
+}
+/* Pestaña activa: "luz encendida" */
+.mode-switch .mode-btn.active {
+  color: #04160b;
+  border-color: rgba(255, 246, 190, .8);
+  background: linear-gradient(180deg, #fff6c2 0%, var(--ft-gold) 45%, #d9a915 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 215, 0, .35),
+    0 0 18px rgba(255, 215, 0, .45),
+    0 6px 16px rgba(0, 0, 0, .35),
+    inset 0 1px 0 rgba(255, 255, 255, .8);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .4);
+}
+.mode-switch .mode-btn.active::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: -9px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--ft-gold);
+  box-shadow: 0 0 10px 2px rgba(255, 215, 0, .7);
+}
+
+/* Botones de selección secundarios (pills / switches internos) */
+.pill-btn, .draft-mode-switch .mode-btn {
+  font-family: var(--ft-display);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.pill-btn.active, .draft-mode-switch .mode-btn.active {
+  color: #04160b;
+  border-color: rgba(255, 246, 190, .7);
+  background: linear-gradient(180deg, #fff2a8, var(--ft-gold) 60%, #d9a915);
+  box-shadow: 0 0 14px rgba(255, 215, 0, .3);
+}
+
+/* ---------------------------------------------------------------------
+   4. Contenedores y cartas tipo "figurita brillante"
+   --------------------------------------------------------------------- */
+.screen.active:not(.draft-screen),
+.draft-main-panel, .draft-side-panel,
+.ft-pizarra, .daily-missions {
+  border: 1px solid var(--ft-border);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 0 0, rgba(46, 230, 138, .10), transparent 40%),
+    var(--ft-panel);
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, .5),
+    0 0 0 1px rgba(46, 230, 138, .06) inset,
+    inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.screen.active:not(.draft-screen)::before {
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--ft-emerald) 20%, var(--ft-gold) 50%, var(--ft-emerald) 80%, transparent);
+  opacity: .9;
+}
+.ft-pizarra, .daily-missions { border-radius: 14px; }
+.ft-pizarra-title { font-family: var(--ft-display); letter-spacing: .16em; color: var(--ft-gold); }
+
+/* Tarjetas de edición (Mundiales / formaciones) */
+.edition-card {
+  border: 1px solid rgba(243, 210, 122, .3);
+  border-radius: 16px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.edition-card .year { color: var(--ft-gold); font-size: 2rem; }
+.edition-card:hover {
+  border-color: var(--ft-gold);
+  box-shadow: 0 20px 38px rgba(0, 0, 0, .45), 0 0 24px rgba(255, 215, 0, .18);
+}
+
+/* Cartas de jugador del Draft: capa holográfica en el fondo */
+.fc-player-card {
+  border-radius: 18px;
+  background-size: 260% 260%, auto, auto;
+  background-position: 200% 0, center, center;
+  background-image:
+    var(--ft-holo),
+    radial-gradient(ellipse at 50% 32%, rgba(255, 231, 164, .3), transparent 42%),
+    linear-gradient(155deg, #76633a 0%, #3a3426 43%, #141d20 100%);
+  transition: transform .22s ease, box-shadow .22s ease, filter .22s ease, background-position .7s ease;
+}
+.fc-player-card.special {
+  background-image:
+    var(--ft-holo),
+    radial-gradient(ellipse at 50% 32%, rgba(208, 246, 255, .35), transparent 42%),
+    linear-gradient(155deg, #4e8390 0%, #294754 48%, #111e27 100%);
+}
+.fc-player-card.elite {
+  background-image:
+    var(--ft-holo),
+    radial-gradient(ellipse at 50% 32%, rgba(255, 245, 185, .43), transparent 42%),
+    linear-gradient(155deg, #b17d32 0%, #64471f 48%, #211b13 100%);
+}
+.fc-player-card:hover, .fc-player-card:focus-visible {
+  background-position: -100% 100%, center, center;
+  filter: brightness(1.12) saturate(1.15);
+  box-shadow: 0 24px 42px rgba(0, 0, 0, .5), 0 0 26px rgba(255, 215, 0, .28);
+}
+.fc-card-top strong { font-size: 2.4rem; line-height: .85; }
+.fc-card-player { font-family: var(--ft-display); font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.fc-card-choose { font-family: var(--ft-display); letter-spacing: .14em; }
+
+/* Vitrinas de Mi Museo */
+.ft-kpi, .ft-trophy, .career-stat, .career-badge {
+  border: 1px solid var(--ft-border);
+  border-radius: 16px;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.ft-kpi b { font-size: 2.3rem; line-height: 1; color: var(--ft-gold); }
+.ft-kpi span { font-family: var(--ft-display); }
+.ft-sec { font-family: var(--ft-display); text-transform: uppercase; letter-spacing: .06em; }
+.ft-trophy {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 215, 0, .16), transparent 55%),
+    linear-gradient(170deg, #143a24, #07170e 75%);
+  transition: transform .22s ease, box-shadow .22s ease;
+}
+.ft-trophy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--ft-holo);
+  background-size: 260% 260%;
+  background-position: 200% 0;
+  transition: background-position .8s ease;
+  mix-blend-mode: screen;
+}
+.ft-trophy:hover { transform: translateY(-4px); box-shadow: 0 22px 40px rgba(0, 0, 0, .5), 0 0 22px rgba(255, 215, 0, .2); }
+.ft-trophy:hover::after { background-position: -100% 100%; }
+.ft-trophy.locked::after { opacity: .35; }
+.ft-trophy figcaption b { font-family: var(--ft-display); letter-spacing: .04em; text-transform: uppercase; }
+
+/* ---------------------------------------------------------------------
+   5. Botones tipo consola deportiva
+   --------------------------------------------------------------------- */
+.btn {
+  font-family: var(--ft-display);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  border-radius: 10px;
+  transition: transform .12s ease, box-shadow .12s ease, filter .15s ease;
+}
+.btn-primary {
+  color: #04190c;
+  border: 1px solid rgba(190, 255, 215, .6);
+  background: linear-gradient(180deg, #6dff9f 0%, #22d16f 48%, #12a352 100%);
+  box-shadow: 0 4px 0 #0a6b35, 0 10px 22px rgba(18, 163, 82, .3), inset 0 1px 0 rgba(255, 255, 255, .65);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .3);
+}
+.btn-accent, .btn-ai {
+  color: #2a1d00;
+  border: 1px solid rgba(255, 240, 180, .65);
+  background: linear-gradient(180deg, #fff2a8 0%, var(--ft-gold) 50%, #d4a011 100%);
+  box-shadow: 0 4px 0 #8a6508, 0 10px 22px rgba(212, 160, 17, .25), inset 0 1px 0 rgba(255, 255, 255, .7);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
+}
+.btn-primary:hover:not(:disabled), .btn-accent:hover:not(:disabled), .btn-ai:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+/* Hundimiento al hacer clic */
+.btn-primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #0a6b35, 0 4px 10px rgba(18, 163, 82, .25), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.btn-accent:active:not(:disabled), .btn-ai:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #8a6508, 0 4px 10px rgba(212, 160, 17, .2), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.btn-hint, .ft-joker {
+  font-family: var(--ft-display);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .45);
+}
+.btn-hint:active:not(:disabled), .ft-joker:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
+.ft-joker small { text-transform: none; letter-spacing: 0; font-family: var(--ft-text); }
+.btn-mini { font-family: var(--ft-display); letter-spacing: .05em; text-transform: uppercase; }
+
+/* ---------------------------------------------------------------------
+   Marcador y tablas como placas gráficas de TV
+   --------------------------------------------------------------------- */
+.scoreboard {
+  border: 1px solid rgba(255, 215, 0, .35);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .06), transparent 40%),
+    linear-gradient(90deg, #072a17, #04130b 50%, #072a17);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, .5), inset 0 -3px 0 var(--ft-gold);
+}
+.scoreboard .score {
+  color: var(--ft-white);
+  font-size: clamp(2.6rem, 7vw, 3.6rem);
+  text-shadow: 0 0 18px rgba(46, 230, 138, .35);
+}
+.scoreboard .vs { font-family: var(--ft-display); color: var(--ft-gold); letter-spacing: .12em; }
+.scoreboard .side-label { font-family: var(--ft-display); text-transform: uppercase; letter-spacing: .08em; }
+
+.group-table-wrap, .guess-table-wrap, .ft-table-wrap {
+  border: 1px solid rgba(255, 215, 0, .25);
+  border-radius: 12px;
+  background: rgba(3, 12, 7, .7);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .45);
+}
+.group-table, .guess-table, .ft-table { border-collapse: collapse; }
+.group-table th, .guess-table th, .ft-table thead th {
+  font-family: var(--ft-display);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--ft-gold);
+  background: linear-gradient(180deg, #0f4428, #082a18);
+  border-bottom: 2px solid var(--ft-gold);
+}
+.group-table td, .guess-table td, .ft-table td, .ft-table tbody th {
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+.group-table tbody tr:nth-child(even) td,
+.ft-table tbody tr:nth-child(even) td, .ft-table tbody tr:nth-child(even) th {
+  background: rgba(255, 255, 255, .025);
+}
+.group-table td:nth-child(2) { font-family: var(--ft-number); font-size: 1.25rem; color: var(--ft-white); }
+.group-table tr.you-row td, .ft-legends tr.me td {
+  background: linear-gradient(90deg, rgba(255, 215, 0, .22), rgba(255, 215, 0, .06));
+  color: #fff6d0;
+}
+.group-table tr.you-row td:first-child, .ft-legends tr.me td:first-child { box-shadow: inset 4px 0 0 var(--ft-gold); }
+.ft-legends td:first-child, .ft-legends td:last-child { font-family: var(--ft-number); font-size: 1.3rem; }
+
+/* Footer */
+footer { font-family: var(--ft-text); border-top: 1px solid rgba(255, 215, 0, .18); }
+.ft-contact-link { color: var(--ft-gold); font-family: var(--ft-display); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
+
+/* ---------------------------------------------------------------------
+   Responsive
+   --------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  .brand-mark { width: 48px; height: 55px; font-size: 1.1rem; }
+  .mode-switch .mode-btn { font-size: .8rem; }
+  .mode-switch .mode-btn.active::after { bottom: -6px; }
+  body::before {
+    /* En celular el dibujo de cancha se simplifica: franjas + mitad de cancha */
+    background:
+      linear-gradient(90deg, transparent calc(50% - 1px), var(--ft-line) calc(50% - 1px), var(--ft-line) calc(50% + 1px), transparent calc(50% + 1px)),
+      radial-gradient(circle at 50% 50%, transparent 0 89px, var(--ft-line) 90px 92px, transparent 93px),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 70px, rgba(0,0,0,.05) 70px 140px);
+  }
+}
+@media (max-width: 600px) {
+  .btn { letter-spacing: .05em; }
+  .screen.active:not(.draft-screen), .draft-main-panel, .draft-side-panel { border-radius: 16px; }
+  .fc-card-top strong { font-size: 2rem; }
+  .ft-kpi b { font-size: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-player-card, .ft-trophy, .ft-trophy::after, .btn { transition: none; }
+}
