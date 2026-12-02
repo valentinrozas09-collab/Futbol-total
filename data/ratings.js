@@ -1,13 +1,15 @@
 // Valoraciones OVR (única fuente para el Draft y el resto de los juegos).
-// La base disponible registra campeón, subcampeón, Balón de Oro, Bota de Oro,
-// goleadores y los planteles de cada Mundial. No contiene minutos, partidos ni
-// estadísticas de club; por eso no se inventan esos datos.
 //
-// El OVR de una edición = rendimiento en ESA edición (fórmula original del Draft)
-//                        + bono de TRAYECTORIA mundialista (datos reales de la base):
-//   · +3 por cada Mundial adicional jugado
-//   · +2 por cada título mundial en otras ediciones
-//   · +3 por cada Balón de Oro o Bota de Oro en otras ediciones
+// 1) RENDIMIENTO en cada Mundial (data/wc_stats.js): minutos jugados sobre el total
+//    posible, goles (valen más para defensores y mediocampistas), figura del partido,
+//    victorias y empates mientras jugaba, vallas invictas (arqueros y defensores),
+//    tarjetas, instancia de la selección (campeón / subcampeón) y premios oficiales.
+//    Fuente: formaciones y resultados publicados en Wikipedia (CC BY-SA 4.0).
+//    Los convocados que no jugaron minutos parten de 65.
+// 2) TRAYECTORIA mundialista: +2 por cada Mundial adicional, +1 por cada título y
+//    +2 por cada Balón/Bota de Oro en otras ediciones.
+// 3) Techo suave: por encima de 90 los puntos cuentan a la mitad (máximo 99).
+// Si una edición no tiene estadísticas cargadas, se usa la fórmula anterior (premios).
 
 const WORLD_CUP_TOP_SCORERS = {
   1982: [{ name: "Paolo Rossi", goals: 6 }],
@@ -155,16 +157,51 @@ function playerCareer(team, name) {
   return careerIndex[team + "|" + normalizePlayerName(name)] || null;
 }
 
+// ---------------------------------------------------------------- Rendimiento por Mundial
+function sameName(a, b) { return !!a && !!b && normalizePlayerName(a) === normalizePlayerName(b); }
+
+function performanceRating(year, team, name) {
+  const W = (typeof window !== "undefined" && window.WORLD_CUPS) || {};
+  const ed = W[year];
+  const teamMatches = ((typeof window !== "undefined" && window.WC_TEAM_MATCHES) || {})[year];
+  if (!ed || !teamMatches || !teamMatches[team]) return null; // edición o selección sin estadísticas
+  const tm = teamMatches[team];
+  const s = (((window.WC_STATS || {})[year] || {})[team] || {})[name];
+  const pos = (ed.positions && ed.positions[team] && ed.positions[team][name]) || "MF";
+  let r = 65; // convocado sin minutos
+  if (s && s[1] > 0) {
+    const [mins, , , goals, motm, wins, draws, cleanSheets, yellows, reds] = s;
+    const share = Math.min(1, mins / (tm * 90));
+    r = 66 + 12 * share;
+    const goalValue = pos === "FW" ? 3 : pos === "MF" ? 3.5 : 4.5;
+    r += Math.min(18, goals * goalValue);
+    r += motm * 2.5;
+    r += wins * 1 + draws * 0.3;
+    r += cleanSheets * (pos === "GK" ? 2 : 1);
+    r -= reds * 2 + yellows * 0.3;
+  }
+  if (ed.winner === team) r += 4;
+  else if (ed.runnerUp === team) r += 2;
+  if (sameName(ed.goldenBall, name)) r += 6;
+  const boots = WORLD_CUP_GOLDEN_BOOT_WINNERS[year] || (ed.goldenBoot ? [ed.goldenBoot] : []);
+  if (boots.some((b) => sameName(b, name))) r += 3;
+  return r;
+}
+
 function playerRating(year, team, name) {
-  const base = editionRating(year, team, name);
+  const perf = performanceRating(year, team, name);
+  const base = perf !== null ? perf : editionRating(year, team, name);
   const c = playerCareer(team, name);
-  if (!c) return base;
-  const y = String(year);
-  const extraCups = Math.max(0, c.years.length - 1);
-  const otherTitles = c.titles.filter((t) => t !== y).length;
-  const otherAwards = c.awards.filter((a) => !a.startsWith(y + ":")).length;
-  const bonus = extraCups * 3 + otherTitles * 2 + otherAwards * 3;
-  return Math.max(60, Math.min(99, Math.round(base + bonus)));
+  let bonus = 0;
+  if (c) {
+    const y = String(year);
+    bonus = Math.max(0, c.years.length - 1) * 2
+      + c.titles.filter((t) => t !== y).length * 1
+      + c.awards.filter((a) => !a.startsWith(y + ":")).length * 2;
+  }
+  let r = base + bonus;
+  if (r > 90) r = 90 + (r - 90) * 0.5;
+  return Math.max(60, Math.min(99, Math.round(r)));
 }
 
 if (typeof window !== "undefined") {
