@@ -78,7 +78,7 @@
   }
   document.addEventListener("click",e=>{
     if(e.target.closest("#career-open"))openCareer();
-    const btn=e.target.closest("#mode-draft,#mode-guess,#mode-flags,#mode-memory,#mode-grid,#mode-connections,#mode-link");
+    const btn=e.target.closest("#mode-draft,#mode-guess,#mode-flags,#mode-memory,#mode-grid,#mode-connections,#mode-link,#mode-nations,#mode-penalties");
     if(btn){registerActivity();const id=btn.id.replace("mode-","");if(!data.dailyModes.includes(id)){data.dailyModes.push(id);save();if(data.dailyModes.length===3){award(15,"¡Reto Explorador completado!");return;}}render();}
   });
   function award(amount,message){const oldLevel=level();data.xp+=amount;save();render();toast("+"+amount+" XP · "+message);if(level()>oldLevel)setTimeout(()=>toast("🎉 ¡Subiste al nivel "+level()+"!"),450);}
@@ -97,7 +97,7 @@
   const seenDraft={value:""};
   function scan(){
     document.querySelectorAll(".guess-result.win").forEach(node=>{
-      const app=MODES.find(m=>{const el=document.getElementById("app-"+m);return el&&!el.hidden;})||"guess";
+      const app=MODES.concat(["nations","penalties"]).find(m=>{const el=document.getElementById("app-"+m);return el&&!el.hidden;})||"guess";
       recordWin(node,app);
     });
     const result=document.getElementById("screen-result"),title=document.getElementById("result-title");
