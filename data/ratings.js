@@ -5,7 +5,7 @@
 //    victorias y empates mientras jugaba, vallas invictas (arqueros y defensores),
 //    tarjetas, instancia de la selección (campeón / subcampeón) y premios oficiales.
 //    Fuente: formaciones y resultados publicados en Wikipedia (CC BY-SA 4.0).
-//    Los convocados que no jugaron minutos parten de 65.
+//    Los convocados que no jugaron ningún minuto quedan con la valoración mínima (60).
 // 2) TRAYECTORIA mundialista: +2 por cada Mundial adicional, +1 por cada título y
 //    +2 por cada Balón/Bota de Oro en otras ediciones.
 // 3) Techo suave: por encima de 90 los puntos cuentan a la mitad (máximo 99).
@@ -160,6 +160,8 @@ function playerCareer(team, name) {
 // ---------------------------------------------------------------- Rendimiento por Mundial
 function sameName(a, b) { return !!a && !!b && normalizePlayerName(a) === normalizePlayerName(b); }
 
+const MIN_RATING = 60;
+
 function performanceRating(year, team, name) {
   const W = (typeof window !== "undefined" && window.WORLD_CUPS) || {};
   const ed = W[year];
@@ -168,8 +170,14 @@ function performanceRating(year, team, name) {
   const tm = teamMatches[team];
   const s = (((window.WC_STATS || {})[year] || {})[team] || {})[name];
   const pos = (ed.positions && ed.positions[team] && ed.positions[team][name]) || "MF";
-  let r = 65; // convocado sin minutos
-  if (s && s[1] > 0) {
+  if (!s || !(s[1] > 0)) {
+    // Si en esa selección hubo jugadores que no se pudieron asociar por nombre, no se sabe
+    // con certeza si este jugó: se usa la fórmula anterior en lugar del mínimo.
+    const unsure = ((window.WC_UNMATCHED_TEAMS || {})[year] || []).includes(team);
+    return unsure ? null : MIN_RATING; // convocado sin minutos: valoración mínima
+  }
+  let r;
+  {
     const [mins, , , goals, motm, wins, draws, cleanSheets, yellows, reds] = s;
     const share = Math.min(1, mins / (tm * 90));
     r = 66 + 12 * share;
@@ -190,6 +198,7 @@ function performanceRating(year, team, name) {
 
 function playerRating(year, team, name) {
   const perf = performanceRating(year, team, name);
+  if (perf === MIN_RATING) return MIN_RATING; // no jugó: sin bonos de trayectoria
   const base = perf !== null ? perf : editionRating(year, team, name);
   const c = playerCareer(team, name);
   let bonus = 0;
