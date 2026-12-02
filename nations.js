@@ -49,7 +49,7 @@
           if (!pos) continue;
           const ovr = window.playerRating ? window.playerRating(year, team, name) : 60;
           const prev = map[name];
-          if (!prev) map[name] = { name, pos, ovr, years: [year] };
+          if (!prev) map[name] = { name, pos, ovr, years: [year], icon: !!(window.isIconPlayer && window.isIconPlayer(team, name)) };
           else { prev.years.push(year); prev.pos = pos; prev.ovr = Math.max(prev.ovr, ovr); }
         }
       }
@@ -159,7 +159,7 @@
 
   function pitchHtml() {
     return `<div class="nt-pitch">${FORMATION.map((f) => `<div class="nt-line">${st.slots.filter((s) => s.pos === f.pos).map((s) => s.player
-      ? `<div class="nt-slot filled"><span class="nt-slot-flag">${flag(s.country)}</span><b>${esc(s.player.name)}</b><small>${POS_ES[s.pos]} · ${s.player.ovr}</small></div>`
+      ? `<div class="nt-slot filled${s.player.icon ? " is-icon" : ""}"><span class="nt-slot-flag">${flag(s.country)}</span><b>${esc(s.player.name)}</b><small>${s.player.icon ? "ÍCONO · " : ""}${POS_ES[s.pos]} · ${s.player.ovr}</small></div>`
       : `<div class="nt-slot"><span class="nt-slot-pos">${POS_ES[s.pos]}</span></div>`).join("")}</div>`).join("")}</div>`;
   }
 
@@ -173,7 +173,7 @@
       const f = norm(st.filter);
       const rows = list.filter((p) => open.has(p.pos) && (!f || norm(p.name).includes(f))).slice(0, 60);
       body = `<input id="nt-filter" class="manual-filter" type="text" placeholder="Filtrar jugadores de ${esc(st.country)}..." value="${esc(st.filter)}" autocomplete="off">
-        <div class="nt-list">${rows.map((p) => `<button type="button" class="nt-row" data-name="${esc(p.name)}"><span class="nt-pos">${POS_ES[p.pos]}</span><b>${esc(p.name)}</b><small>${p.years.join(", ")}</small><strong>${p.ovr}</strong></button>`).join("") || '<p class="subtitle">Sin coincidencias.</p>'}</div>`;
+        <div class="nt-list">${rows.map((p) => `<button type="button" class="nt-row" data-name="${esc(p.name)}"><span class="nt-pos">${POS_ES[p.pos]}</span><b>${esc(p.name)}${p.icon ? ' <span class="icon-tag">ÍCONO</span>' : ""}</b><small>${p.years.join(", ")}</small><strong>${p.ovr}</strong></button>`).join("") || '<p class="subtitle">Sin coincidencias.</p>'}</div>`;
     } else {
       body = `<form id="nt-form" class="guess-form" autocomplete="off"><div class="guess-input-wrap"><input id="nt-input" type="text" placeholder="${difficulty === "hard" ? "Escribí nombre y apellido (o apellido)" : "Escribí un jugador de " + esc(st.country) + "..."}" autocomplete="off" required>${difficulty === "normal" ? '<ul id="nt-suggestions" class="guess-suggestions" hidden></ul>' : ""}</div><button type="submit" class="btn btn-primary">Fichar</button></form>`;
     }

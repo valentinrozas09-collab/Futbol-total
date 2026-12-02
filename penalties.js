@@ -45,7 +45,7 @@
         for (const name of ed.players[team]) {
           const r = window.playerRating ? window.playerRating(y, team, name) : 0;
           const pos = ed.positions && ed.positions[team] && ed.positions[team][name];
-          if (r >= 73 && pos) notable.push({ year: y, team, name, pos });
+          if (r >= 78 && pos) notable.push({ year: y, team, name, pos });
         }
       }
     }

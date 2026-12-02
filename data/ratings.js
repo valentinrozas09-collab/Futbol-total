@@ -1,7 +1,17 @@
-// Valoraciones OVR del Draft según el rendimiento en CADA edición del Mundial.
-// La base disponible registra campeón, subcampeón, Balón de Oro, Bota de Oro
-// y goleadores. No contiene minutos, partidos disputados ni estadísticas completas
-// por jugador; por eso no se inventan esos datos ni se usa la fama histórica del futbolista.
+// Valoraciones OVR (única fuente para el Draft y el resto de los juegos).
+// La base disponible registra campeón, subcampeón, Balón de Oro, Bota de Oro,
+// goleadores y los planteles de cada Mundial. No contiene minutos, partidos ni
+// estadísticas de club; por eso no se inventan esos datos.
+//
+// El OVR de una edición = rendimiento en ESA edición (fórmula original del Draft)
+//                        + bono de TRAYECTORIA mundialista (datos reales de la base):
+//   · +3 por cada Mundial adicional jugado
+//   · +2 por cada título mundial en otras ediciones
+//   · +3 por cada Balón de Oro o Bota de Oro en otras ediciones
+//
+// Ícono / Activo: la base no registra retiros. Se usa una regla acordada con el
+// responsable del proyecto: es ÍCONO quien jugó su último Mundial en 2014 o antes;
+// ACTIVO quien jugó 2018, 2022 o 2026. Es una inferencia, no un dato confirmado.
 
 const WORLD_CUP_TOP_SCORERS = {
   1982: [{ name: "Paolo Rossi", goals: 6 }],
@@ -66,7 +76,7 @@ function goalsScoredBonus(year, edition, name) {
   return entry ? Math.min(18, entry.goals * 1.5) : 0;
 }
 
-function playerRating(year, team, name) {
+function editionRating(year, team, name) {
   const edition = window.WORLD_CUPS && window.WORLD_CUPS[year];
   if (!edition) return 68;
 
@@ -96,8 +106,82 @@ function playerRating(year, team, name) {
   return Math.max(60, Math.min(99, Math.round(rating)));
 }
 
+
+// ---------------------------------------------------------------- Trayectoria mundialista
+
+const ICON_LAST_WORLD_CUP = 2014;      // último Mundial ≤ 2014 → Ícono (regla acordada)
+const LINEAGE_MAX_GAP = 12;            // años máximos para unir un jugador entre selecciones sucesoras
+// Selecciones que cambiaron de nombre o se dividieron: un jugador puede continuar en una sucesora.
+const TEAM_SUCCESSORS = {
+  "Alemania Occidental": ["Alemania"],
+  "Unión Soviética": ["Rusia", "Ucrania"],
+  "Checoslovaquia": ["Chequia", "Eslovaquia"],
+  "Yugoslavia": ["Serbia y Montenegro", "Serbia", "Croacia", "Eslovenia", "Bosnia y Herzegovina", "Montenegro"],
+  "Serbia y Montenegro": ["Serbia", "Montenegro"],
+};
+
+let careerIndex = null;
+function buildCareerIndex() {
+  const W = (typeof window !== "undefined" && window.WORLD_CUPS) || {};
+  const byKey = {};
+  const predecessorsOf = {};
+  for (const [pred, list] of Object.entries(TEAM_SUCCESSORS)) {
+    for (const t of list) (predecessorsOf[t] = predecessorsOf[t] || []).push(pred);
+  }
+  for (const year of Object.keys(W).sort()) {
+    const ed = W[year];
+    for (const team of Object.keys(ed.players || {})) {
+      for (const name of ed.players[team]) {
+        const key = team + "|" + normalizePlayerName(name);
+        let id = byKey[key];
+        if (!id) {
+          // ¿Es el mismo jugador que venía de una selección antecesora? (solo si la brecha es razonable)
+          for (const pred of predecessorsOf[team] || []) {
+            const prev = byKey[pred + "|" + normalizePlayerName(name)];
+            if (prev && Number(year) - prev.last <= LINEAGE_MAX_GAP) { id = prev; break; }
+          }
+          if (!id) id = { years: [], titles: [], awards: [], last: 0 };
+          byKey[key] = id;
+        }
+        if (!id.years.includes(year)) id.years.push(year);
+        id.last = Math.max(id.last, Number(year));
+        if (ed.winner === team && !id.titles.includes(year)) id.titles.push(year);
+        const n = normalizePlayerName(name);
+        const boot = WORLD_CUP_GOLDEN_BOOT_WINNERS[year] || (ed.goldenBoot ? [ed.goldenBoot] : []);
+        if (ed.goldenBall && normalizePlayerName(ed.goldenBall) === n) id.awards.push(year + ":ball");
+        if (boot.some((b) => normalizePlayerName(b) === n)) id.awards.push(year + ":boot");
+      }
+    }
+  }
+  return byKey;
+}
+function playerCareer(team, name) {
+  if (!careerIndex) careerIndex = buildCareerIndex();
+  return careerIndex[team + "|" + normalizePlayerName(name)] || null;
+}
+
+function playerRating(year, team, name) {
+  const base = editionRating(year, team, name);
+  const c = playerCareer(team, name);
+  if (!c) return base;
+  const y = String(year);
+  const extraCups = Math.max(0, c.years.length - 1);
+  const otherTitles = c.titles.filter((t) => t !== y).length;
+  const otherAwards = c.awards.filter((a) => !a.startsWith(y + ":")).length;
+  const bonus = extraCups * 3 + otherTitles * 2 + otherAwards * 3;
+  return Math.max(60, Math.min(99, Math.round(base + bonus)));
+}
+
+// true = Ícono (último Mundial ≤ 2014); false = Activo
+function isIconPlayer(team, name) {
+  const c = playerCareer(team, name);
+  return !!c && c.last <= ICON_LAST_WORLD_CUP;
+}
+
 if (typeof window !== "undefined") {
   window.playerRating = playerRating;
+  window.isIconPlayer = isIconPlayer;
+  window.playerCareer = playerCareer;
   window.WORLD_CUP_TOP_SCORERS = WORLD_CUP_TOP_SCORERS;
   window.WORLD_CUP_GOLDEN_BOOT_WINNERS = WORLD_CUP_GOLDEN_BOOT_WINNERS;
 }

@@ -578,3 +578,40 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--gala-gold-brigh
 @media (prefers-reduced-motion: reduce) {
   .fc-player-card, .ft-trophy, .ft-trophy::after, .btn, .mode-switch .mode-btn { transition: none; }
 }
+
+/* ---------------------------------------------------------------------
+   Cartas ÍCONO (jugadores retirados: último Mundial ≤ 2014)
+   Activos: conservan el borde bronce / plata / oro según su OVR.
+   --------------------------------------------------------------------- */
+.fc-player-card.icon {
+  --metal: #e9d8a6;
+  --metal-light: #fffaf0;
+  --metal-glow: rgba(255, 244, 214, .3);
+  border-color: var(--metal);
+  background:
+    linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .2) 47%, transparent 59%) 220% 0 / 250% 100% no-repeat,
+    radial-gradient(ellipse at 50% 28%, rgba(255, 240, 200, .28), transparent 60%),
+    linear-gradient(165deg, #2c2717 0%, #17140c 60%, #0c0b07 100%);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .45), 0 0 14px rgba(255, 240, 200, .12), inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+.fc-player-card.icon:hover { background-position: -120% 0, center, center; }
+.fc-player-card.icon .fc-card-rating { color: var(--gala-gold-bright); letter-spacing: .16em; font-weight: 800; }
+.icon-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 236, 179, .6);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 244, 214, .22), rgba(255, 215, 0, .1));
+  color: #fff3c4;
+  font-family: var(--gala-display);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  vertical-align: middle;
+}
+.rating-badge.is-icon { background: linear-gradient(180deg, #fff6dc, #e9d8a6); color: #2b2411; }
+.pitch-player.is-icon { border-color: #e9d8a6 !important; box-shadow: 0 0 10px rgba(255, 240, 200, .25); }
+.nt-slot.filled.is-icon { border-color: #e9d8a6; background: linear-gradient(180deg, rgba(60, 52, 30, .85), rgba(20, 17, 10, .9)); }
+.pitch-player.is-icon { background: linear-gradient(180deg, rgba(60, 52, 30, .95), rgba(20, 17, 10, .95)) !important; }
+.pitch-player.is-icon strong { color: #fff3c4 !important; }
