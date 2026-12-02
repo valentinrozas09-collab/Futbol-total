@@ -8,10 +8,6 @@
 //   · +3 por cada Mundial adicional jugado
 //   · +2 por cada título mundial en otras ediciones
 //   · +3 por cada Balón de Oro o Bota de Oro en otras ediciones
-//
-// Ícono / Activo: la base no registra retiros. Se usa una regla acordada con el
-// responsable del proyecto: es ÍCONO quien jugó su último Mundial en 2014 o antes;
-// ACTIVO quien jugó 2018, 2022 o 2026. Es una inferencia, no un dato confirmado.
 
 const WORLD_CUP_TOP_SCORERS = {
   1982: [{ name: "Paolo Rossi", goals: 6 }],
@@ -109,7 +105,6 @@ function editionRating(year, team, name) {
 
 // ---------------------------------------------------------------- Trayectoria mundialista
 
-const ICON_LAST_WORLD_CUP = 2014;      // último Mundial ≤ 2014 → Ícono (regla acordada)
 const LINEAGE_MAX_GAP = 12;            // años máximos para unir un jugador entre selecciones sucesoras
 // Selecciones que cambiaron de nombre o se dividieron: un jugador puede continuar en una sucesora.
 const TEAM_SUCCESSORS = {
@@ -172,15 +167,8 @@ function playerRating(year, team, name) {
   return Math.max(60, Math.min(99, Math.round(base + bonus)));
 }
 
-// true = Ícono (último Mundial ≤ 2014); false = Activo
-function isIconPlayer(team, name) {
-  const c = playerCareer(team, name);
-  return !!c && c.last <= ICON_LAST_WORLD_CUP;
-}
-
 if (typeof window !== "undefined") {
   window.playerRating = playerRating;
-  window.isIconPlayer = isIconPlayer;
   window.playerCareer = playerCareer;
   window.WORLD_CUP_TOP_SCORERS = WORLD_CUP_TOP_SCORERS;
   window.WORLD_CUP_GOLDEN_BOOT_WINNERS = WORLD_CUP_GOLDEN_BOOT_WINNERS;

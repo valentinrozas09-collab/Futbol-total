@@ -159,14 +159,9 @@
     return "";
   }
 
-  // Ícono = jugador retirado según la regla de data/ratings.js (último Mundial ≤ 2014)
-  function isIcon(player) {
-    return !!(window.isIconPlayer && window.isIconPlayer(player.team, player.name));
-  }
-
   function ratingBadge(player) {
     const rating = ratingOf(player);
-    return `<span class="rating-badge ${ratingTier(rating)}${isIcon(player) ? " is-icon" : ""}">${rating}</span>${isIcon(player) ? '<span class="icon-tag">ÍCONO</span>' : ""}`;
+    return `<span class="rating-badge ${ratingTier(rating)}">${rating}</span>`;
   }
 
   function selectEdition(year) {
@@ -513,16 +508,16 @@
       const rating = ratingOf(p);
       const card = document.createElement("button");
       card.type = "button";
-      card.className = `fc-player-card ${isIcon(p) ? "icon" : rating >= 90 ? "elite" : rating >= 84 ? "special" : ""}`;
+      card.className = `fc-player-card ${rating >= 90 ? "elite" : rating >= 84 ? "special" : ""}`;
       card.innerHTML = `
         <span class="fc-card-top"><strong>${rating}</strong><span>${positionOf(p) || "UT"}</span></span>
         <span class="fc-card-flag">${flagFor(p.team)}</span>
         <span class="fc-card-player">${p.name}</span>
         <span class="fc-card-team">${p.team}</span>
-        <span class="fc-card-rating">${isIcon(p) ? "ÍCONO · OVR" : "OVR"}</span>
+        <span class="fc-card-rating">OVR</span>
         <span class="fc-card-choose">ELEGIR CARTA</span>
       `;
-      card.setAttribute("aria-label", `Elegir a ${p.name}, ${p.team}, valoración ${rating}${isIcon(p) ? ", ícono" : ""}`);
+      card.setAttribute("aria-label", `Elegir a ${p.name}, ${p.team}, valoración ${rating}`);
       card.addEventListener("click", () => {
         if (!canAddPlayer(p)) return;
         squad.push(p);
@@ -552,7 +547,7 @@
       row.innerHTML = `<span class="pitch-line-label">${line.label}</span>`;
       for (const p of players) {
         const chip = document.createElement("span");
-        chip.className = "pitch-player" + (isIcon(p) ? " is-icon" : "");
+        chip.className = "pitch-player";
         chip.innerHTML = `<strong>${ratingOf(p)}</strong><span>${p.name}</span>`;
         row.appendChild(chip);
       }
@@ -569,7 +564,7 @@
       row.innerHTML = '<span class="pitch-line-label">JUGADORES ELEGIDOS</span>';
       for (const p of squad) {
         const chip = document.createElement("span");
-        chip.className = "pitch-player" + (isIcon(p) ? " is-icon" : "");
+        chip.className = "pitch-player";
         chip.innerHTML = `<strong>${ratingOf(p)}</strong><span>${p.name}</span>`;
         row.appendChild(chip);
       }
