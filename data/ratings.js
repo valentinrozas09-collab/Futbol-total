@@ -6,9 +6,9 @@
 //    tarjetas, instancia de la selección (campeón / subcampeón) y premios oficiales.
 //    Fuente: formaciones y resultados publicados en Wikipedia (CC BY-SA 4.0).
 //    Los convocados que no jugaron ningún minuto quedan con la valoración mínima (60).
-// 2) TRAYECTORIA mundialista: +2 por cada Mundial adicional, +1 por cada título y
-//    +2 por cada Balón/Bota de Oro en otras ediciones.
-// 3) Techo suave: por encima de 90 los puntos cuentan a la mitad (máximo 99).
+// 2) TRAYECTORIA mundialista: +1 por cada Mundial adicional (máximo +4), +1 por cada
+//    título y +1 por cada Balón/Bota de Oro en otras ediciones.
+// 3) Techo suave: por encima de 85 los puntos cuentan a la mitad (máximo 99).
 // Si una edición no tiene estadísticas cargadas, se usa la fórmula anterior (premios).
 
 const WORLD_CUP_TOP_SCORERS = {
@@ -181,15 +181,15 @@ function performanceRating(year, team, name) {
     const [mins, , , goals, motm, wins, draws, cleanSheets, yellows, reds] = s;
     const share = Math.min(1, mins / (tm * 90));
     r = 66 + 12 * share;
-    const goalValue = pos === "FW" ? 3 : pos === "MF" ? 3.5 : 4.5;
-    r += Math.min(18, goals * goalValue);
-    r += motm * 2.5;
-    r += wins * 1 + draws * 0.3;
-    r += cleanSheets * (pos === "GK" ? 2 : 1);
+    const goalValue = pos === "FW" ? 2.5 : pos === "MF" ? 3 : 4;
+    r += Math.min(15, goals * goalValue);
+    r += motm * 2;
+    r += wins * 0.7 + draws * 0.2;
+    r += cleanSheets * (pos === "GK" ? 1.5 : 0.7);
     r -= reds * 2 + yellows * 0.3;
   }
-  if (ed.winner === team) r += 4;
-  else if (ed.runnerUp === team) r += 2;
+  if (ed.winner === team) r += 3;
+  else if (ed.runnerUp === team) r += 1.5;
   if (sameName(ed.goldenBall, name)) r += 6;
   const boots = WORLD_CUP_GOLDEN_BOOT_WINNERS[year] || (ed.goldenBoot ? [ed.goldenBoot] : []);
   if (boots.some((b) => sameName(b, name))) r += 3;
@@ -204,12 +204,12 @@ function playerRating(year, team, name) {
   let bonus = 0;
   if (c) {
     const y = String(year);
-    bonus = Math.max(0, c.years.length - 1) * 2
+    bonus = Math.min(4, Math.max(0, c.years.length - 1))
       + c.titles.filter((t) => t !== y).length * 1
-      + c.awards.filter((a) => !a.startsWith(y + ":")).length * 2;
+      + c.awards.filter((a) => !a.startsWith(y + ":")).length * 1;
   }
   let r = base + bonus;
-  if (r > 90) r = 90 + (r - 90) * 0.5;
+  if (r > 85) r = 85 + (r - 85) * 0.5;
   return Math.max(60, Math.min(99, Math.round(r)));
 }
 
