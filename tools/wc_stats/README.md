@@ -29,4 +29,5 @@ entre 20 y 40 minutos. `report.json` resume la cobertura por Mundial.
 ## Cobertura de la generación actual
 Todos los partidos de los 12 Mundiales (52, 64 y 104 en 2026). Quedan algunas apariciones sin asociar
 por diferencias de nombres entre Wikipedia y la base (principalmente Kuwait 1982, Irak 1986 y
-varios planteles de 2010, cuya lista en la base no coincide con la convocatoria final).
+los dos homónimos "Pak Nam-chol" de Corea del Norte 2010). Los planteles de 2010 se corrigieron
+con la convocatoria oficial usando `squads2010.py`.
