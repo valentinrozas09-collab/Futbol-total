@@ -86,10 +86,17 @@ function isStarter(p){if(p.injury)return false;return p.ovr+(p.confidence-50)/10
 
 // ---------------------------------------------------------------- Pantallas
 function startScreen(){
- const cards=slots.map((p,i)=>'<button class="pc-slot" data-slot="'+i+'"><span class="pc-slot-top">CARRERA '+(i+1)+' · '+pers(p).icon+' '+esc(p.personality)+'</span><b>'+esc(p.name||"Jugador")+'</b><small>'+esc(p.club)+' · '+esc(p.league)+'</small><strong>OVR '+p.ovr+'</strong></button>').join("");
+ const cards=slots.map((p,i)=>'<div class="pc-slot-wrap"><button class="pc-slot" data-slot="'+i+'"><span class="pc-slot-top">CARRERA '+(i+1)+' · '+pers(p).icon+' '+esc(p.personality)+(p.retired?' · RETIRADO':'')+'</span><b>'+esc(p.name||"Jugador")+'</b><small>'+esc(p.club)+' · '+esc(p.league)+'</small><strong>OVR '+p.ovr+'</strong></button><button class="pc-slot-delete" type="button" data-delete="'+i+'" aria-label="Eliminar la carrera de '+esc(p.name||"Jugador")+'">🗑 Eliminar</button></div>').join("");
  setView('<div class="pc-hero"><span class="pc-kicker">TU HISTORIA · TU CAMINO</span><h2>De promesa a leyenda</h2><p>Empezá en el ascenso, peleá el puesto, cumplí con el DT y elegí bien tus ofertas.</p><div class="pc-slot-grid">'+cards+'</div><button class="btn btn-primary" id="pc-create" '+(slots.length>=3?'disabled':'')+'>＋ Crear futbolista '+(slots.length>=3?'(3/3)':'')+'</button><p class="pc-muted">Hasta 3 carreras guardadas en este dispositivo.</p></div>');
  $("pc-create")?.addEventListener("click",createForm);
  document.querySelectorAll("[data-slot]").forEach(b=>b.addEventListener("click",()=>{current=Number(b.dataset.slot);dashboard();}));
+ document.querySelectorAll("[data-delete]").forEach(b=>b.addEventListener("click",()=>deleteCareer(Number(b.dataset.delete))));
+}
+// Elimina una carrera guardada (pide confirmación: no se puede deshacer).
+function deleteCareer(i){
+ const p=slots[i];if(!p)return;
+ if(!confirm("¿Eliminar la carrera de "+(p.name||"Jugador")+"?\n\nSe borra todo su progreso (temporadas, estadísticas y premios) y no se puede recuperar."))return;
+ slots.splice(i,1);current=-1;save();toast("Carrera de "+(p.name||"Jugador")+" eliminada.");startScreen();
 }
 function createForm(){
  const persOpts=Object.keys(PERSONALITIES).map(k=>'<option value="'+k+'">'+PERSONALITIES[k].icon+' '+k+'</option>').join("");
