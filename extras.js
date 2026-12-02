@@ -15,6 +15,7 @@
   const MODE_LABELS = {
     draft: "Draft", guess: "Adivina el Jugador", flags: "Bandera Mystery", memory: "Memoria",
     grid: "Grid Mundialista", connections: "Conexiones", link: "Cadena Mundialista",
+    nations: "Once de Naciones", penalties: "Penales",
   };
   const COST_VAR = 50;
   const COST_SWAP = 40;
@@ -212,6 +213,8 @@
     { id: "memory_win", text: "Completá una partida de Memoria", goal: 1, reward: 30, on: (t, d) => t === "win" && d.mode === "memory" },
     { id: "grid_6", text: "Lográ 6 o más aciertos en una Grid", goal: 1, reward: 50, on: (t, d) => d.mode === "grid" && (t === "win" || t === "lose") && d.correct >= 6 },
     { id: "flags_10", text: "Acertá 10 banderas hoy", goal: 10, reward: 30, on: (t, d) => t === "correct" && d.mode === "flags" },
+    { id: "nations_done", text: "Completá un Once de Nacionalidades", goal: 1, reward: 50, on: (t, d) => t === "win" && d.mode === "nations" },
+    { id: "penalties_win", text: "Ganá una tanda de penales", goal: 1, reward: 50, on: (t, d) => t === "win" && d.mode === "penalties" },
     { id: "any_3", text: "Ganá 3 desafíos de cualquier modo", goal: 3, reward: 50, on: (t) => t === "win" },
   ];
 
@@ -377,6 +380,7 @@
       }
       if (mode === "connections" && detail.mistakesUsed === 0) coins += 10;
       if (mode === "link" && detail.steps === detail.optimal) coins += 10;
+      if (mode === "nations") st.bestOvr = Math.max(st.bestOvr || 0, detail.ovr || 0);
       if (mode === "guess") st.bestAttempts = st.bestAttempts ? Math.min(st.bestAttempts, detail.attempts) : detail.attempts;
       save();
       addCoins(coins, `victoria en ${MODE_LABELS[mode] || mode}`);
@@ -497,6 +501,8 @@
       if (m === "memory") extra.push(`Mejor: ${s.bestMoves ? s.bestMoves + " mov." : "—"}`);
       if (m === "guess") extra.push(`Menos intentos: ${s.bestAttempts || "—"}`);
       if (m === "connections" || m === "link") extra.push(`Errores totales: ${s.errors || 0}`);
+      if (m === "nations") extra.push(`Mejor once: ${s.bestOvr ? s.bestOvr + " OVR" : "—"}`);
+      if (m === "penalties") extra.push(`Respuestas correctas: ${s.correct || 0}`);
       const pct = s.played ? Math.round((s.wins / s.played) * 100) : 0;
       return `<tr><th scope="row">${esc(MODE_LABELS[m])}</th><td>${s.played}</td><td>${s.wins}</td><td>${s.played ? pct + "%" : "—"}</td><td>${s.correct || 0}</td><td class="ft-extra">${extra.map(esc).join(" · ") || "—"}</td></tr>`;
     }).join("");

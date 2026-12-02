@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,600;1,700;1,800&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="theme.css?v=2">
+<link rel="stylesheet" href="games2.css?v=1">
 </head>
 <body>
 
@@ -28,6 +29,8 @@
     <button id="mode-grid" class="mode-btn" type="button">Grid</button>
     <button id="mode-connections" class="mode-btn" type="button">Conexiones</button>
     <button id="mode-link" class="mode-btn" type="button">Cadena</button>
+    <button id="mode-nations" class="mode-btn" type="button">Once de Naciones</button>
+    <button id="mode-penalties" class="mode-btn" type="button">Penales</button>
     <button id="mode-career" class="mode-btn" type="button">Carrera</button>
     <button id="mode-museum" class="mode-btn" type="button">🏛️ Mi Museo</button>
   </nav>
@@ -403,6 +406,22 @@
 
 </main>
 
+<main id="app-nations" hidden>
+  <section id="nations-screen" class="screen active">
+    <h2>Once de Nacionalidades</h2>
+    <p class="subtitle">Armá un 4-3-3 con 11 mundialistas de 11 países distintos. Cada turno sale un país al azar y el jugador que elijas ocupa su puesto para siempre.</p>
+    <div id="nations-content"></div>
+  </section>
+</main>
+
+<main id="app-penalties" hidden>
+  <section id="penalties-screen" class="screen active">
+    <h2>Penales de Conocimiento</h2>
+    <p class="subtitle">Respondé para patear y para atajar. Cuanto más difícil la pregunta que elegís, más difícil es atajar tu penal.</p>
+    <div id="penalties-content"></div>
+  </section>
+</main>
+
 <main id="app-career" hidden>
   <section id="career-screen" class="screen active pc-screen">
     <div class="pc-page-heading"><div><span class="pc-kicker">MODO CARRERA · JUGADOR</span><h2>Tu camino al fútbol grande</h2><p class="subtitle">Creá tu jugador, competí mes a mes y escribí tu propia historia.</p></div><span class="pc-ball">⚽</span></div>
@@ -433,9 +452,11 @@
 <script src="grid.js?v=24"></script>
 <script src="connections.js?v=24"></script>
 <script src="link.js?v=24"></script>
-<script src="mode-switch.js?v=26"></script>
-<script src="progress.js?v=1"></script>
-<script src="career.js?v=3"></script>
-<script src="extras.js?v=1"></script>
+<script src="mode-switch.js?v=27"></script>
+<script src="progress.js?v=2"></script>
+<script src="nations.js?v=1"></script>
+<script src="penalties.js?v=1"></script>
+<script src="career.js?v=4"></script>
+<script src="extras.js?v=2"></script>
 </body>
 </html>
