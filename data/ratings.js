@@ -1,7 +1,15 @@
-// Valoraciones OVR del Draft según el rendimiento en CADA edición del Mundial.
-// La base disponible registra campeón, subcampeón, Balón de Oro, Bota de Oro
-// y goleadores. No contiene minutos, partidos disputados ni estadísticas completas
-// por jugador; por eso no se inventan esos datos ni se usa la fama histórica del futbolista.
+// Valoraciones OVR (única fuente para el Draft y el resto de los juegos).
+//
+// 1) RENDIMIENTO en cada Mundial (data/wc_stats.js): minutos jugados sobre el total
+//    posible, goles (valen más para defensores y mediocampistas), figura del partido,
+//    victorias y empates mientras jugaba, vallas invictas (arqueros y defensores),
+//    tarjetas, instancia de la selección (campeón / subcampeón) y premios oficiales.
+//    Fuente: formaciones y resultados publicados en Wikipedia (CC BY-SA 4.0).
+//    Los convocados que no jugaron minutos parten de 65.
+// 2) TRAYECTORIA mundialista: +2 por cada Mundial adicional, +1 por cada título y
+//    +2 por cada Balón/Bota de Oro en otras ediciones.
+// 3) Techo suave: por encima de 90 los puntos cuentan a la mitad (máximo 99).
+// Si una edición no tiene estadísticas cargadas, se usa la fórmula anterior (premios).
 
 const WORLD_CUP_TOP_SCORERS = {
   1982: [{ name: "Paolo Rossi", goals: 6 }],
@@ -66,7 +74,7 @@ function goalsScoredBonus(year, edition, name) {
   return entry ? Math.min(18, entry.goals * 1.5) : 0;
 }
 
-function playerRating(year, team, name) {
+function editionRating(year, team, name) {
   const edition = window.WORLD_CUPS && window.WORLD_CUPS[year];
   if (!edition) return 68;
 
@@ -96,8 +104,109 @@ function playerRating(year, team, name) {
   return Math.max(60, Math.min(99, Math.round(rating)));
 }
 
+
+// ---------------------------------------------------------------- Trayectoria mundialista
+
+const LINEAGE_MAX_GAP = 12;            // años máximos para unir un jugador entre selecciones sucesoras
+// Selecciones que cambiaron de nombre o se dividieron: un jugador puede continuar en una sucesora.
+const TEAM_SUCCESSORS = {
+  "Alemania Occidental": ["Alemania"],
+  "Unión Soviética": ["Rusia", "Ucrania"],
+  "Checoslovaquia": ["Chequia", "Eslovaquia"],
+  "Yugoslavia": ["Serbia y Montenegro", "Serbia", "Croacia", "Eslovenia", "Bosnia y Herzegovina", "Montenegro"],
+  "Serbia y Montenegro": ["Serbia", "Montenegro"],
+};
+
+let careerIndex = null;
+function buildCareerIndex() {
+  const W = (typeof window !== "undefined" && window.WORLD_CUPS) || {};
+  const byKey = {};
+  const predecessorsOf = {};
+  for (const [pred, list] of Object.entries(TEAM_SUCCESSORS)) {
+    for (const t of list) (predecessorsOf[t] = predecessorsOf[t] || []).push(pred);
+  }
+  for (const year of Object.keys(W).sort()) {
+    const ed = W[year];
+    for (const team of Object.keys(ed.players || {})) {
+      for (const name of ed.players[team]) {
+        const key = team + "|" + normalizePlayerName(name);
+        let id = byKey[key];
+        if (!id) {
+          // ¿Es el mismo jugador que venía de una selección antecesora? (solo si la brecha es razonable)
+          for (const pred of predecessorsOf[team] || []) {
+            const prev = byKey[pred + "|" + normalizePlayerName(name)];
+            if (prev && Number(year) - prev.last <= LINEAGE_MAX_GAP) { id = prev; break; }
+          }
+          if (!id) id = { years: [], titles: [], awards: [], last: 0 };
+          byKey[key] = id;
+        }
+        if (!id.years.includes(year)) id.years.push(year);
+        id.last = Math.max(id.last, Number(year));
+        if (ed.winner === team && !id.titles.includes(year)) id.titles.push(year);
+        const n = normalizePlayerName(name);
+        const boot = WORLD_CUP_GOLDEN_BOOT_WINNERS[year] || (ed.goldenBoot ? [ed.goldenBoot] : []);
+        if (ed.goldenBall && normalizePlayerName(ed.goldenBall) === n) id.awards.push(year + ":ball");
+        if (boot.some((b) => normalizePlayerName(b) === n)) id.awards.push(year + ":boot");
+      }
+    }
+  }
+  return byKey;
+}
+function playerCareer(team, name) {
+  if (!careerIndex) careerIndex = buildCareerIndex();
+  return careerIndex[team + "|" + normalizePlayerName(name)] || null;
+}
+
+// ---------------------------------------------------------------- Rendimiento por Mundial
+function sameName(a, b) { return !!a && !!b && normalizePlayerName(a) === normalizePlayerName(b); }
+
+function performanceRating(year, team, name) {
+  const W = (typeof window !== "undefined" && window.WORLD_CUPS) || {};
+  const ed = W[year];
+  const teamMatches = ((typeof window !== "undefined" && window.WC_TEAM_MATCHES) || {})[year];
+  if (!ed || !teamMatches || !teamMatches[team]) return null; // edición o selección sin estadísticas
+  const tm = teamMatches[team];
+  const s = (((window.WC_STATS || {})[year] || {})[team] || {})[name];
+  const pos = (ed.positions && ed.positions[team] && ed.positions[team][name]) || "MF";
+  let r = 65; // convocado sin minutos
+  if (s && s[1] > 0) {
+    const [mins, , , goals, motm, wins, draws, cleanSheets, yellows, reds] = s;
+    const share = Math.min(1, mins / (tm * 90));
+    r = 66 + 12 * share;
+    const goalValue = pos === "FW" ? 3 : pos === "MF" ? 3.5 : 4.5;
+    r += Math.min(18, goals * goalValue);
+    r += motm * 2.5;
+    r += wins * 1 + draws * 0.3;
+    r += cleanSheets * (pos === "GK" ? 2 : 1);
+    r -= reds * 2 + yellows * 0.3;
+  }
+  if (ed.winner === team) r += 4;
+  else if (ed.runnerUp === team) r += 2;
+  if (sameName(ed.goldenBall, name)) r += 6;
+  const boots = WORLD_CUP_GOLDEN_BOOT_WINNERS[year] || (ed.goldenBoot ? [ed.goldenBoot] : []);
+  if (boots.some((b) => sameName(b, name))) r += 3;
+  return r;
+}
+
+function playerRating(year, team, name) {
+  const perf = performanceRating(year, team, name);
+  const base = perf !== null ? perf : editionRating(year, team, name);
+  const c = playerCareer(team, name);
+  let bonus = 0;
+  if (c) {
+    const y = String(year);
+    bonus = Math.max(0, c.years.length - 1) * 2
+      + c.titles.filter((t) => t !== y).length * 1
+      + c.awards.filter((a) => !a.startsWith(y + ":")).length * 2;
+  }
+  let r = base + bonus;
+  if (r > 90) r = 90 + (r - 90) * 0.5;
+  return Math.max(60, Math.min(99, Math.round(r)));
+}
+
 if (typeof window !== "undefined") {
   window.playerRating = playerRating;
+  window.playerCareer = playerCareer;
   window.WORLD_CUP_TOP_SCORERS = WORLD_CUP_TOP_SCORERS;
   window.WORLD_CUP_GOLDEN_BOOT_WINNERS = WORLD_CUP_GOLDEN_BOOT_WINNERS;
 }
