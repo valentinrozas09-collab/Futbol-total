@@ -242,38 +242,45 @@
   }
 
   // ---------- Decisión con la pelota, según el puesto
+  const MAX_CARRY_FRAMES = 60; // después de 1 s conduciendo, la IA tiene que soltar la pelota
   function decideWithBall(p, prof) {
     const b = st.ball, d = attackDir(p.side);
     const pressure = nearestOpp(p.side, b.x, b.y).d;
     const shot = p.role === "GK" ? null : bestShot(p);
     const pass = bestPass(p, prof);
     const carry = bestCarry(p);
-    const shootMin = { FW: 0.32, MF: 0.5, DF: 0.8, GK: 9 }[p.role];
-    if (shot && shot.q >= shootMin) return shot;
-    if (p.role === "GK") {
-      if (pass && pass.v > 20) return pass;
-      return clearBall(p);
+    const carrying = p.ai.carryStart !== undefined ? st.frames - p.ai.carryStart : 0;
+    const shootMin = { FW: 0.3, MF: 0.45, DF: 0.8, GK: 9 }[p.role];
+    let plan = null;
+    if (shot && shot.q >= shootMin) plan = shot;
+    else if (carrying > MAX_CARRY_FRAMES) {
+      // Ya condujo bastante: remata si hay algo de arco, si no pasa, si no despeja
+      plan = (shot && shot.q > 0.08) ? shot : pass || clearBall(p);
+    } else if (p.role === "GK") {
+      plan = pass && pass.v > 20 ? pass : clearBall(p);
+    } else if (p.role === "DF") {
+      // Juega simple: pasa casi siempre; conduce solo con mucho espacio; si no, despeja
+      if (pass && (pressure < 110 || pass.v > 30)) plan = pass;
+      else if (carry && carry.clear > 90) plan = { carry: carry.a };
+      else plan = pass || clearBall(p);
+    } else if (p.role === "MF") {
+      // Organizador: pase primero, remate de media distancia, conducción si hay campo libre
+      if (pass && (pass.v > 25 || pressure < 90)) plan = pass;
+      else if (shot && shot.q > 0.28) plan = shot;
+      else if (carry && carry.clear > 70) plan = { carry: carry.a };
+      else plan = pass || (shot && shot.q > 0.1 ? shot : null) || (carry ? { carry: carry.a } : clearBall(p));
+    } else {
+      // Delantero: remata en cuanto tiene ángulo; descarga si un compañero queda mejor; encara si hay espacio
+      if (shot && shot.q > 0.15 && Math.abs(oppGoalX(p.side) - b.x) < 300) plan = shot;
+      else if (pass && (pass.v > 70 || pressure < 55)) plan = pass;
+      else if (carry && carry.clear > 45) plan = { carry: carry.a };
+      else if (shot && shot.q > 0.08) plan = shot;
+      else plan = pass || (carry ? { carry: carry.a } : shot || clearBall(p));
     }
-    if (p.role === "DF") {
-      // Juega simple; si lo presionan cerca de su arco y no hay pase, despeja a la banda
-      if (pass && (pressure < 80 || pass.v > 60)) return pass;
-      if (pressure < 45 && inOwnBox(p.side, b.x, b.y)) return clearBall(p);
-      if (carry && carry.clear > 55) return { carry: carry.a };
-      return pass || clearBall(p);
-    }
-    if (p.role === "MF") {
-      // Organizador: prioriza el pase que hace progresar; conduce si tiene espacio
-      if (pass && (pass.v > 55 || pressure < 60)) return pass;
-      if (carry && carry.clear > 45) return { carry: carry.a };
-      if (shot && shot.q > 0.3) return shot;
-      return pass || (carry ? { carry: carry.a } : clearBall(p));
-    }
-    // Delantero: encara y remata; descarga solo si está muy presionado o un compañero queda mejor
-    if (shot && shot.q > 0.2 && Math.abs(oppGoalX(p.side) - b.x) < 250) return shot;
-    if (carry && carry.clear > 35) return { carry: carry.a };
-    if (pass && (pressure < 40 || (pass.to && pass.to.role === "FW"))) return pass;
-    if (shot && shot.q > 0.12) return shot;
-    return carry ? { carry: carry.a } : pass || shot || clearBall(p);
+    // Lleva la cuenta del tiempo de conducción
+    if (plan && plan.carry !== undefined) { if (p.ai.carryStart === undefined) p.ai.carryStart = st.frames; }
+    else p.ai.carryStart = undefined;
+    return plan;
   }
   function clearBall(p) {
     const d = attackDir(p.side), b = st.ball;
@@ -560,10 +567,10 @@
   // Solo actúa a baja velocidad relativa, así que no frena pases ni remates.
   function ballControl(p, b) {
     const dx = b.x - p.x, dy = b.y - p.y, gap = len(dx, dy) - PR - BR;
-    if (gap > 4 || p.cool > KICK_COOLDOWN - 4) return;
+    if (gap > 2.5 || p.cool > KICK_COOLDOWN - 4) return;
     const rvx = b.vx - p.vx, rvy = b.vy - p.vy, rel = len(rvx, rvy);
-    if (rel > 2.6 || len(p.vx, p.vy) < 0.4) return;
-    const k = 0.32 / SUBSTEPS;
+    if (rel > 1.8 || len(p.vx, p.vy) < 0.4) return;
+    const k = 0.14 / SUBSTEPS;
     b.vx -= rvx * k; b.vy -= rvy * k;
     // Mantiene la pelota apoyada en el borde del jugador (sin pegarla del todo)
     const d = len(dx, dy) || 1, want = PR + BR + 1;
@@ -877,8 +884,13 @@
         if (type === "shot") { m.shots++; m.shotsBy[p.role]++; pendingShot = { p, frame: st.frames }; }
       } };
       let lastSc = 0, lastToucher = null;
+      let ctrlOwner = null, ctrlFrames = 0;
       for (let i = 0; i < frames; i++) {
         step();
+        // Conducción larga: el mismo jugador con la pelota pegada al pie más de 1,5 s seguidos
+        const bb = st.ball; let own = null;
+        for (const pl of allPlayers()) if (len(pl.x - bb.x, pl.y - bb.y) - PR - BR < 6) { own = pl; break; }
+        if (own && own === ctrlOwner) { if (++ctrlFrames === 90) m.longHolds = (m.longHolds || 0) + 1; } else { ctrlOwner = own; ctrlFrames = 0; }
         if (st.lastTouch && st.lastTouch !== lastToucher) {
           const t = st.lastTouch;
           if (pendingPass && t !== pendingPass) { if (t.side === pendingPass.side) m.passOk++; pendingPass = null; }
