@@ -165,3 +165,9 @@
 @media (max-width: 600px) { .pk-goal::after { left: -8px; right: -8px; } }
 /* Botones de Arena juntos y centrados (el estilo general de .btn usa margen automático) */
 .ar-actions .btn { margin: 0; }
+/* Arena 4v4: faltas */
+.ar-clock { display:grid; justify-items:center; line-height:1; }
+.ar-fouls { font-family:var(--gala-text-font, sans-serif); font-style:normal; font-size:.62rem; letter-spacing:.04em; color:var(--gala-dim, #94a3b8); margin-top:3px; }
+.ar-touch-btns { display:flex; align-items:center; gap:12px; }
+.ar-foul { width:74px; height:74px; border-radius:50%; border:2px solid rgba(239,68,68,.6); background:rgba(239,68,68,.15); color:#fecaca; font-family:var(--gala-display, sans-serif); font-weight:700; letter-spacing:.06em; touch-action:none; }
+.ar-foul:active { background:rgba(239,68,68,.4); }
