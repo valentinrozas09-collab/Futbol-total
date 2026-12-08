@@ -663,7 +663,7 @@
     const dx = b.x - p.x, dy = b.y - p.y, gap = len(dx, dy) - PR - BR;
     if (gap > 2.5 || p.cool > KICK_COOLDOWN - 4) return;
     const rvx = b.vx - p.vx, rvy = b.vy - p.vy, rel = len(rvx, rvy);
-    if (rel > 1.8 || len(p.vx, p.vy) < 0.4) return;
+    if (rel > 3 || len(p.vx, p.vy) < 0.4) return;
     const k = 0.14 * ROLE_ATTR[p.role].control / SUBSTEPS;
     b.vx -= rvx * k; b.vy -= rvy * k;
     // Mantiene la pelota apoyada en el borde del jugador (sin pegarla del todo)
@@ -695,13 +695,18 @@
     c.x += nx * overlap * (ma / tm); c.y += ny * overlap * (ma / tm);
     const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
     if (rv > 0) return;
-    // Pelota: si el contacto es suave queda pegada al pie (conducción); si es fuerte, rebota
-    if (isBall) rest = -rv < 2.2 ? 0.02 : 0.42;
+    // Pelota, según la fuerza del contacto:
+    //  · contacto de carrera o conducción (< 3,4): queda pegada al contorno del jugador
+    //  · pase que llega (< 6,5) y el jugador no está pateando: lo amortigua con cualquier parte del cuerpo
+    //  · remate fuerte: rebota (los desvíos siguen siendo realistas)
+    const strong = -rv >= 6.5;
+    if (isBall) rest = -rv < 3.4 ? 0.02 : (!strong && !a.kicking ? 0.08 : 0.42);
     const imp = -(1 + rest) * rv / (1 / ma + 1 / mc);
     if (isBall) {
-      // Arrastre: la pelota toma parte del movimiento lateral del jugador (efecto al conducir)
+      // Agarre en todo el contorno: la pelota toma el movimiento lateral del jugador (y pierde el suyo)
       const tx = -ny, ty = nx, tv = (a.vx - c.vx) * tx + (a.vy - c.vy) * ty;
-      c.vx += tx * tv * 0.12; c.vy += ty * tv * 0.12;
+      const grip = strong ? 0.08 : 0.4;
+      c.vx += tx * tv * grip; c.vy += ty * tv * grip;
     }
     a.vx -= imp * nx / ma; a.vy -= imp * ny / ma;
     c.vx += imp * nx / mc; c.vy += imp * ny / mc;
@@ -959,6 +964,40 @@
         if (i > 50 && lost < 0 && len(b.x - tr.x, b.y - tr.y) - PR - BR > 40) lost = i;
       }
       out.giro = lost < 0 ? "la pelota acompaña el giro" : "la pelota se escapa a los " + ((lost - 50) / 60).toFixed(1) + " s del giro";
+      // 7) Empujar con distintas partes del contorno: el jugador avanza a la derecha y la pelota está
+      //    delante con un desvío vertical (0 = de frente, 21 = casi en el borde).
+      out.superficie = {};
+      for (const off of [0, 8, 14, 18, 21]) {
+        fresh(); b = st.ball; const s1 = st.teams[0][2]; s1.x = CX - 150; s1.y = CY; b.x = CX - 110; b.y = CY - off;
+        for (let i = 0; i < 70; i++) {
+          let ddx = P_MAX - s1.vx, ddy = -s1.vy; const dd = len(ddx, ddy); if (dd > P_ACCEL) { ddx *= P_ACCEL / dd; ddy *= P_ACCEL / dd; } s1.vx += ddx; s1.vy += ddy;
+          integrate(false); clampOff();
+        }
+        const ang = Math.round(Math.abs(Math.atan2(b.y - (CY - off), b.x - (CX - 110))) * 180 / Math.PI);
+        const gap = Math.round(len(b.x - s1.x, b.y - s1.y) - PR - BR);
+        out.superficie["desvío " + off] = "se va a " + ang + "° · queda a " + gap + " px";
+      }
+      // 8) Arrastre de costado: pelota apoyada en el costado derecho; el jugador sube
+      fresh(); b = st.ball; const s2 = st.teams[0][2]; s2.x = CX; s2.y = CY; b.x = CX + PR + BR; b.y = CY;
+      for (let i = 0; i < 40; i++) {
+        let ddx = -s2.vx, ddy = -P_MAX * 0.7 - s2.vy; const dd = len(ddx, ddy); if (dd > P_ACCEL) { ddx *= P_ACCEL / dd; ddy *= P_ACCEL / dd; } s2.vx += ddx; s2.vy += ddy;
+        integrate(false); clampOff();
+      }
+      out.arrastre_costado = "la pelota sube " + Math.round(CY - b.y) + " px (el jugador sube " + Math.round(CY - s2.y) + ")";
+      // 9) Empujar hacia atrás: pelota detrás del jugador, que retrocede
+      fresh(); b = st.ball; const s3 = st.teams[0][2]; s3.x = CX; s3.y = CY; b.x = CX - PR - BR - 2; b.y = CY + 6;
+      for (let i = 0; i < 40; i++) {
+        let ddx = -P_MAX * 0.7 - s3.vx, ddy = -s3.vy; const dd = len(ddx, ddy); if (dd > P_ACCEL) { ddx *= P_ACCEL / dd; ddy *= P_ACCEL / dd; } s3.vx += ddx; s3.vy += ddy;
+        integrate(false); clampOff();
+      }
+      out.taco = "la pelota retrocede " + Math.round(CX - PR - BR - 2 - b.x) + " px y queda a " + Math.round(len(b.x - s3.x, b.y - s3.y) - PR - BR) + " px";
+      // 10) Recibir con el costado: el jugador está quieto y le llega un pase a velocidad media
+      out.recepcion = {};
+      for (const [label, sp] of [["pase suave", 3], ["pase firme", 5], ["pase fuerte", 7]]) {
+        fresh(); b = st.ball; const s4 = st.teams[0][2]; s4.x = CX; s4.y = CY; b.x = CX + 10; b.y = CY - 140; b.vx = 0; b.vy = sp;
+        for (let i = 0; i < 90; i++) { integrate(false); clampOff(); s4.vx = s4.vy = 0; s4.x = CX; s4.y = CY; }
+        out.recepcion[label] = "queda a " + Math.round(len(b.x - s4.x, b.y - s4.y) - PR - BR) + " px del jugador";
+      }
       st = saved; return out;
     },
     finishSoon(scoreYou, scoreRival) { if (!st) return; st.score = [scoreYou, scoreRival]; st.time = 1; st.phase = "play"; st.frames = 59; },
