@@ -55,7 +55,7 @@
   let cfg = { role: "random", difficulty: "normal", minutes: 3 };
   let st = null, raf = null, lastT = 0, acc = 0, visible = false;
   const keys = {};
-  const touch = { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0, kick: false };
+  const touch = { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0, kick: false, foul: false };
 
   const len = (x, y) => Math.hypot(x, y);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -77,6 +77,7 @@
       score: [0, 0], time: cfg.minutes * 60, frames: 0,
       phase: "kickoff", phaseT: 90, kickoffSide: Math.random() < 0.5 ? 0 : 1,
       paused: false, over: false, msg: "", lastTouch: null, humanRole: role,
+      fouls: [0, 0], foulCool: 0, set: null,
     };
     st.teams[0].find((p) => p.role === role).human = true;
     resetPositions();
@@ -112,7 +113,7 @@
     if (keys.ArrowDown || keys.KeyS) y += 1;
     if (touch.active) { x = touch.dx; y = touch.dy; }
     const l = len(x, y); if (l > 1) { x /= l; y /= l; }
-    return { x, y, kick: !!(keys.Space || keys.KeyX || touch.kick) };
+    return { x, y, kick: !!(keys.Space || keys.KeyX || touch.kick), foul: !!(keys.KeyF || touch.foul) };
   }
 
   // ---------------------------------------------------------------- IA por puesto
@@ -432,6 +433,31 @@
     const theyHave = owner && owner.side !== p.side;
     p.ai.kickT = null; p.ai.slow = 1;
 
+    // ---- Pelota parada (tiro libre o penal)
+    if (st.phase === "setpiece") {
+      const S = st.set;
+      if (p === S.taker) {
+        if (S.t < 40) { p.ai.tx = p.x; p.ai.ty = p.y; return; } // se acomoda antes de patear
+        if (S.t > 240 && !p.human) {
+          // Plan B: no pudo acomodarse (por ejemplo, pegado a una banda): juega la pelota hacia adelante
+          const bb = st.ball, ax = d * 0.85, ay = bb.y < CY ? 0.5 : -0.5, al = len(ax, ay);
+          bb.vx = ax / al * 6; bb.vy = ay / al * 6; st.lastTouch = p; p.kickFx = 12; st.phase = "play";
+          return;
+        }
+        if (S.type === "penalty") return executeOnBall(p, { x: opp + d * 12, y: S.aimY, shot: true, power: KICK });
+        return executeOnBall(p, decideWithBall(p, prof));
+      }
+      if (S.type === "penalty") {
+        if (p.role === "GK" && p.side !== S.side) {
+          // Arquero en el penal: sobre la línea; se juega a un palo poco antes del remate
+          p.ai.tx = own + d * 10;
+          p.ai.ty = S.t > 34 ? S.gkDive : CY;
+        } else { p.ai.tx = p.x; p.ai.ty = p.y; }
+        return;
+      }
+      // Tiro libre: el resto juega normal (los rivales respetan la distancia)
+    }
+
     // ¿Quién de mi equipo va a la pelota? El que llega antes (el arquero solo dentro de su área)
     let chaser = null, bestT = Infinity;
     for (const m of st.teams[p.side]) {
@@ -586,7 +612,9 @@
     for (const p of allPlayers()) if (p.kickFx) p.kickFx--;
     if (st.netHit && st.netHit.t > 0) st.netHit.t--;
     const b0 = st.ball; b0.trail = b0.trail || []; b0.trail.push({ x: b0.x, y: b0.y, s: len(b0.vx, b0.vy) }); if (b0.trail.length > 7) b0.trail.shift();
+    if (st.foulCool > 0) st.foulCool--;
     if (st.phase === "kickoff") { if (--st.phaseT <= 0) st.phase = "play"; }
+    else if (st.phase === "setpiece" && ++st.set.t > 420) { if (st.track) st.track.event("stuck", st.set.taker); st.phase = "play"; } // nadie pateó: se reanuda igual
     else if (st.phase === "goal") { if (--st.phaseT <= 0) { resetPositions(); } return integrate(true); }
     if (st.phase === "play") {
       st.frames++;
@@ -599,7 +627,11 @@
     for (const p of allPlayers()) {
       const prof = p.side === 0 ? diff.mate : diff.rival;
       let ix = 0, iy = 0, kick = false;
-      if (p.human) { const h = humanInput(); ix = h.x; iy = h.y; kick = h.kick; }
+      if (p.human) {
+        const h = humanInput(); ix = h.x; iy = h.y; kick = h.kick;
+        if (p.foulCool > 0) p.foulCool--;
+        if (h.foul && !(p.foulCool > 0) && st.phase === "play") tryHumanFoul(p);
+      }
       else {
         // Cerca de la pelota decide más seguido (para conducir y patear con precisión)
         const near = len(p.x - st.ball.x, p.y - st.ball.y) < 70;
@@ -616,6 +648,11 @@
         // Durante el saque solo se mueve el que saca, y nadie puede tocar la pelota todavía
         ix = iy = 0; kick = false;
       }
+      if (st.phase === "setpiece") {
+        // Pelota parada: solo el ejecutante puede patear; en el penal nadie más se mueve (salvo el arquero, sobre la línea)
+        if (p !== st.set.taker) kick = false;
+        if (st.set.type === "penalty" && p !== st.set.taker && !(p.role === "GK" && p.side !== st.set.side)) { ix = iy = 0; }
+      }
       const speed = (p.human ? 1 : prof.speed * (p.ai.slow || 1)) * ROLE_ATTR[p.role].speed;
       const max = P_MAX * speed * (kick ? 0.85 : 1);
       const wantX = ix * max, wantY = iy * max;
@@ -629,13 +666,114 @@
       p.dir = (ix || iy) ? Math.atan2(iy, ix) : (len(p.vx, p.vy) > 0.3 ? Math.atan2(p.vy, p.vx) : p.dir);
       if (p.cool > 0) p.cool--;
       p.kicking = kick;
-      if (kick && p.cool === 0 && st.phase === "play") tryKick(p, prof);
+      if (kick && p.cool === 0 && (st.phase === "play" || (st.phase === "setpiece" && p === st.set.taker))) tryKick(p, prof);
       else if (!p.human && p.role === "DF" && p.cool === 0 && st.phase === "play") tryTackle(p);
     }
+    if (st.phase === "setpiece") enforceSetPiece();
+    checkContactFouls(); // antes de resolver el choque, con las velocidades con que llegan
+    if (st.phase === "setpiece" && st.set.t === 0) return integrate(true);
     integrate(false);
+    if (st.phase === "setpiece") {
+      // Si el ejecutante movió la pelota sin patear (la tocó), la jugada se reanuda
+      if (len(st.ball.x - st.set.x, st.ball.y - st.set.y) > 3) st.phase = "play";
+      else enforceSetPiece();
+    }
   }
 
   const TACKLE_CHANCE = 0.55;
+  // ---------------------------------------------------------------- Faltas, tiros libres y penales
+  const FREEKICK_DIST = 70;   // distancia que deben respetar los rivales en un tiro libre
+  const PEN_DIST = 105;       // distancia del punto penal a la línea de gol
+  const FOUL_REACH = PR * 2 + 12;
+  // Cobra la falta: penal si fue dentro del área de quien la cometió, si no, tiro libre donde ocurrió
+  function callFoul(offender, victim) {
+    if (st.phase !== "play" || st.foulCool > 0) return;
+    st.fouls[offender.side]++; st.foulCool = 45;
+    if (st.track) st.track.event("foul", offender);
+    if (inOwnBox(offender.side, victim.x, victim.y)) setupPenalty(victim.side);
+    else setupFreeKick(victim.side, victim.x, victim.y, victim);
+    updateHud();
+  }
+  function freezeAll() { for (const q of allPlayers()) { q.vx = q.vy = 0; q.px = q.x; q.py = q.y; q.ai.kickT = null; } const b = st.ball; b.vx = b.vy = 0; b.px = b.x; b.py = b.y; }
+  function setupFreeKick(side, x, y, taker) {
+    const b = st.ball, d = attackDir(side);
+    b.x = clamp(x, FX0 + 30, FX1 - 30); b.y = clamp(y, FY0 + 25, FY1 - 25);
+    taker.x = clamp(b.x - d * (PR + BR + 6), FX0 - 10, FX1 + 10); taker.y = b.y;
+    st.set = { type: "free", side, taker, x: b.x, y: b.y, t: 0 };
+    st.phase = "setpiece";
+    st.msg = side === 0 ? "Falta · tiro libre para tu equipo" : "Falta · tiro libre del rival";
+    enforceSetPiece(); freezeAll();
+    if (st.track) st.track.event("freekick", taker);
+  }
+  function setupPenalty(side) {
+    const b = st.ball, d = attackDir(side), goal = oppGoalX(side);
+    b.x = goal - d * PEN_DIST; b.y = CY;
+    const team = st.teams[side];
+    const taker = team.find((q) => q.human) || team.find((q) => q.role === "FW");
+    taker.x = b.x - d * (PR + BR + 8); taker.y = CY;
+    const gk = st.teams[1 - side].find((q) => q.role === "GK");
+    gk.x = goal - d * 10; gk.y = CY;
+    // El resto, fuera del área y detrás de la pelota
+    const ys = [CY - 130, CY - 50, CY + 50, CY + 130]; let i = 0;
+    for (const q of allPlayers()) {
+      if (q === taker || q === gk) continue;
+      // El arquero del equipo que patea se queda en su arco
+      if (q.role === "GK") { q.x = ownGoalX(side) + d * 22; q.y = CY; continue; }
+      q.x = goal - d * 175; q.y = ys[i++ % ys.length] + (q.side === side ? 0 : 22);
+    }
+    // El ejecutante elige un palo y el arquero adivina un lado (o se queda en el medio) una sola vez
+    st.set = { type: "penalty", side, taker, x: b.x, y: b.y, t: 0, aimY: Math.random() < 0.5 ? GY0 + 14 : GY1 - 14, gkDive: [GY0 + 20, CY, GY1 - 20][Math.floor(Math.random() * 3)] };
+    st.phase = "setpiece";
+    st.msg = side === 0 ? "¡Penal para tu equipo!" : "Penal para el rival";
+    freezeAll();
+    if (st.track) st.track.event("penalty", taker);
+  }
+  // Reglas de la pelota parada: distancia en el tiro libre; en el penal, todos quietos y el arquero en la línea
+  function enforceSetPiece() {
+    const S = st.set, b = st.ball;
+    if (S.type === "free") {
+      for (const q of st.teams[1 - S.side]) {
+        const dx = q.x - b.x, dy = q.y - b.y, dd = len(dx, dy) || 1;
+        if (dd < FREEKICK_DIST) { q.x = b.x + dx / dd * FREEKICK_DIST; q.y = b.y + dy / dd * FREEKICK_DIST; }
+      }
+      // La pelota queda quieta en su lugar hasta que el ejecutante patee
+      b.x = S.x; b.y = S.y; b.vx = b.vy = 0;
+    } else {
+      const goal = oppGoalX(S.side), d = attackDir(S.side);
+      const gk = st.teams[1 - S.side].find((q) => q.role === "GK");
+      gk.x = clamp(gk.x, Math.min(goal - d * 14, goal - d * 4), Math.max(goal - d * 14, goal - d * 4));
+      gk.y = clamp(gk.y, GY0 + 4, GY1 - 4);
+      b.x = S.x; b.y = S.y; b.vx = b.vy = 0;
+    }
+  }
+  // Falta por choque: entrar fuerte por detrás al rival que lleva la pelota
+  function checkContactFouls() {
+    if (st.phase !== "play" || st.foulCool > 0) return;
+    const b = st.ball;
+    for (const a of st.teams[0]) for (const c of st.teams[1]) {
+      if (len(a.x - c.x, a.y - c.y) > PR * 2 + 4) continue;
+      for (const [carrier, other] of [[a, c], [c, a]]) {
+        if (len(carrier.x - b.x, carrier.y - b.y) > PR + BR + 6 || carrier.role === "GK" && inOwnBox(carrier.side, carrier.x, carrier.y)) continue;
+        const nx = carrier.x - other.x, ny = carrier.y - other.y, nl = len(nx, ny) || 1;
+        // Velocidad propia con la que el otro llega hacia el que lleva la pelota (no la relativa)
+        const charge = (other.vx * nx + other.vy * ny) / nl;
+        const cs = len(carrier.vx, carrier.vy);
+        const fromBehind = cs > 0.8 && (carrier.vx * nx + carrier.vy * ny) / (cs * nl) > 0.5;
+        // La IA presiona con cuidado (rara vez comete falta); el jugador del usuario, la mitad de las veces
+        if (charge > 2.7 && fromBehind && Math.random() < (other.human ? 0.5 : 0.015)) { callFoul(other, carrier); return; }
+      }
+    }
+  }
+  // Falta intencional del usuario (botón FALTA): solo si hay un rival al alcance
+  function tryHumanFoul(p) {
+    let victim = null, best = FOUL_REACH;
+    for (const o of st.teams[1 - p.side]) { const dd = len(o.x - p.x, o.y - p.y); if (dd <= best) { best = dd; victim = o; } }
+    p.foulCool = 40;
+    if (victim) { p.kickFx = 12; callFoul(p, victim); }
+  }
+
+  // Parte de los quites fallidos son falta (el defensor llega tarde); en su propia área se cuida más
+  const TACKLE_FOUL = 0.25, TACKLE_FOUL_BOX = 0.1;
   // Quite (especialidad del defensor): si un rival conduce a su alcance, le saca la pelota de un toque
   function tryTackle(p) {
     const b = st.ball;
@@ -644,7 +782,11 @@
     if (!rival) return;
     // El quite no siempre sale: si falla, el defensor queda medio segundo sin poder volver a intentarlo
     p.cool = 30;
-    if (Math.random() > TACKLE_CHANCE) { if (st.track) st.track.event("tackleMiss", p); return; }
+    if (Math.random() > TACKLE_CHANCE) {
+      if (st.track) st.track.event("tackleMiss", p);
+      if (Math.random() < (inOwnBox(p.side, rival.x, rival.y) ? TACKLE_FOUL_BOX : TACKLE_FOUL)) callFoul(p, rival);
+      return;
+    }
     const d = attackDir(p.side);
     let kx = b.x - rival.x + d * 22, ky = b.y - rival.y; const kl = len(kx, ky) || 1; kx /= kl; ky /= kl;
     b.vx = kx * 6.5; b.vy = ky * 6.5;
@@ -656,6 +798,7 @@
     const b = st.ball; const dx = b.x - p.x, dy = b.y - p.y, d = len(dx, dy);
     if (d > KICK_RANGE) return;
     let kx = dx / d, ky = dy / d, power = KICK;
+    if (st.phase === "setpiece") { if (st.set.type === "penalty") st.lastPenalty = { frame: st.frames, side: p.side }; st.phase = "play"; }
     const plan = p.human ? null : p.ai.kickT;
     if (!p.human && p.ai.kickT) {
       // La IA patea hacia su objetivo (con error según dificultad) si el ángulo es razonable
@@ -828,6 +971,12 @@
     ctx.beginPath(); ctx.moveTo(CX, FY0); ctx.lineTo(CX, FY1); ctx.stroke();
     ctx.beginPath(); ctx.arc(CX, CY, 60, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeRect(FX0, CY - 150, 130, 300); ctx.strokeRect(FX1 - 130, CY - 150, 130, 300);
+    ctx.fillStyle = "rgba(255,255,255,.75)";
+    for (const px of [FX0 + PEN_DIST, FX1 - PEN_DIST]) { ctx.beginPath(); ctx.arc(px, CY, 3, 0, Math.PI * 2); ctx.fill(); }
+    if (st.phase === "setpiece" && st.set.type === "free") {
+      ctx.save(); ctx.setLineDash([6, 6]); ctx.strokeStyle = "rgba(255,215,0,.7)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(st.set.x, st.set.y, FREEKICK_DIST, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
     // Arcos con red (la red se sacude cuando la pelota pega en ella)
     for (const side of [0, 1]) {
       const x0 = side === 0 ? FX0 - GOAL_D : FX1, hit = st.netHit && st.netHit.side === side ? st.netHit.t : 0;
@@ -875,6 +1024,7 @@
     if (st.paused) text = "PAUSA";
     else if (st.phase === "goal") text = st.msg;
     else if (st.phase === "kickoff") text = st.kickoffSide === 0 ? "Saca tu equipo" : "Saca el rival";
+    else if (st.phase === "setpiece" && st.set.t < 70) text = st.msg;
     if (text) {
       ctx.fillStyle = "rgba(9,13,22,.7)"; ctx.fillRect(CX - 220, CY - 34, 440, 56);
       ctx.fillStyle = "#ffd700"; ctx.font = "italic 700 30px 'Barlow Condensed', sans-serif"; ctx.textAlign = "center";
@@ -884,7 +1034,8 @@
   function updateHud() {
     if (!hud || !st) return;
     const m = Math.floor(Math.max(0, st.time) / 60), s = String(Math.max(0, st.time) % 60).padStart(2, "0");
-    hud.innerHTML = `<span class="ar-team you">VOS <b>${st.score[0]}</b></span><span class="ar-clock">${m}:${s}</span><span class="ar-team rival"><b>${st.score[1]}</b> RIVAL</span>`;
+    const f = st.fouls || [0, 0];
+    hud.innerHTML = `<span class="ar-team you">VOS <b>${st.score[0]}</b></span><span class="ar-clock">${m}:${s}<small class="ar-fouls">Faltas ${f[0]} - ${f[1]}</small></span><span class="ar-team rival"><b>${st.score[1]}</b> RIVAL</span>`;
   }
 
   // ---------------------------------------------------------------- Bucle
@@ -914,14 +1065,14 @@
       <div class="ar-hud" id="ar-hud"></div>
       <div class="ar-stage">
         <canvas id="ar-canvas" width="${W}" height="${H}" aria-label="Cancha de Fútbol Arena"></canvas>
-        <div class="ar-touch" aria-hidden="true"><div class="ar-stick" id="ar-stick"><span id="ar-knob"></span></div><button type="button" class="ar-kick" id="ar-kick">PATEAR</button></div>
+        <div class="ar-touch" aria-hidden="true"><div class="ar-stick" id="ar-stick"><span id="ar-knob"></span></div><div class="ar-touch-btns"><button type="button" class="ar-foul" id="ar-foul">FALTA</button><button type="button" class="ar-kick" id="ar-kick">PATEAR</button></div></div>
       </div>
       ${st && st.over ? `<div class="guess-result ${st.score[0] > st.score[1] ? "win" : st.score[0] < st.score[1] ? "lose" : ""}">${st.msg}</div>` : ""}
       <div class="ar-actions">
         <button type="button" class="btn ${st ? "btn-accent" : "btn-primary"}" id="ar-start">${st ? (st.over ? "Jugar otro partido" : "Reiniciar partido") : "▶ Jugar partido"}</button>
         ${playing ? `<button type="button" class="btn btn-hint" id="ar-pause">${st.paused ? "Reanudar" : "Pausa (P)"}</button>` : ""}
       </div>
-      <p class="ar-help">⌨️ Flechas o WASD para moverte · <b>Espacio</b> o <b>X</b> para patear (si lo mantenés, patea al tocar la pelota) · <b>P</b> pausa. En el celular: joystick a la izquierda y botón PATEAR (girá el teléfono para ver la cancha más grande).</p>`;
+      <p class="ar-help">⌨️ Flechas o WASD para moverte · <b>Espacio</b> o <b>X</b> para patear (si lo mantenés, patea al tocar la pelota) · <b>F</b> hacer falta (si hay un rival cerca) · <b>P</b> pausa. En el celular: joystick a la izquierda y botones FALTA y PATEAR (girá el teléfono para ver la cancha más grande). Falta lejos del arco: tiro libre. Falta dentro del área: penal.</p>`;
     canvas = root.querySelector("#ar-canvas"); ctx = canvas.getContext("2d"); hud = root.querySelector("#ar-hud");
     root.querySelectorAll("[data-ar-role]").forEach((b) => b.addEventListener("click", () => { cfg.role = b.dataset.arRole; render(); }));
     root.querySelectorAll("[data-ar-diff]").forEach((b) => b.addEventListener("click", () => { cfg.difficulty = b.dataset.arDiff; render(); }));
@@ -933,14 +1084,16 @@
   }
   function drawIdle() {
     st = null;
-    const tmp = { teams: [makeTeam(0), makeTeam(1)], ball: { x: CX, y: CY, vx: 0, vy: 0 }, score: [0, 0], time: cfg.minutes * 60, kickoffSide: 0, phase: "kickoff", paused: false };
+    const tmp = { teams: [makeTeam(0), makeTeam(1)], ball: { x: CX, y: CY, vx: 0, vy: 0 }, score: [0, 0], time: cfg.minutes * 60, kickoffSide: 0, phase: "kickoff", paused: false, fouls: [0, 0] };
     st = tmp; resetPositions(); draw(); st = null;
     hud.innerHTML = '<span class="ar-team you">VOS <b>0</b></span><span class="ar-clock">' + cfg.minutes + ':00</span><span class="ar-team rival"><b>0</b> RIVAL</span>';
   }
   function togglePause() { if (!st || st.over) return; st.paused = !st.paused; const b = root.querySelector("#ar-pause"); if (b) b.textContent = st.paused ? "Reanudar" : "Pausa (P)"; draw(); }
 
   function bindTouch() {
-    const stick = root.querySelector("#ar-stick"), knob = root.querySelector("#ar-knob"), kickBtn = root.querySelector("#ar-kick");
+    const stick = root.querySelector("#ar-stick"), knob = root.querySelector("#ar-knob"), kickBtn = root.querySelector("#ar-kick"), foulBtn = root.querySelector("#ar-foul");
+    foulBtn.addEventListener("pointerdown", (e) => { touch.foul = true; e.preventDefault(); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => foulBtn.addEventListener(ev, () => { touch.foul = false; }));
     const R = 45;
     const move = (cx, cy) => {
       const rect = stick.getBoundingClientRect();
@@ -957,7 +1110,7 @@
   }
 
   // Teclado: solo mientras el modo está visible y el foco no está en un campo de texto
-  const GAME_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyW", "KeyA", "KeyS", "KeyD", "Space", "KeyX"];
+  const GAME_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyW", "KeyA", "KeyS", "KeyD", "Space", "KeyX", "KeyF"];
   document.addEventListener("keydown", (e) => {
     if (!visible || !st || st.over) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -983,7 +1136,7 @@
     // Escenarios de física aislados (no afectan al partido en curso)
     physics() {
       const saved = st, out = {};
-      const fresh = () => { st = { teams: [makeTeam(0), makeTeam(1)], ball: { x: CX, y: CY, vx: 0, vy: 0 }, score: [0, 0], time: 1e9, frames: 0, phase: "test", phaseT: 0, kickoffSide: 0, paused: false, over: false, lastTouch: null }; for (const p of allPlayers()) { p.x = -500; p.y = -500; } };
+      const fresh = () => { st = { teams: [makeTeam(0), makeTeam(1)], ball: { x: CX, y: CY, vx: 0, vy: 0 }, score: [0, 0], time: 1e9, frames: 0, phase: "test", phaseT: 0, kickoffSide: 0, paused: false, over: false, lastTouch: null, fouls: [0, 0], foulCool: 0, set: null }; for (const p of allPlayers()) { p.x = -500; p.y = -500; } };
       const clampOff = () => { for (const p of allPlayers()) if (p.x < 0) { p.x = -500; p.y = -500; p.vx = p.vy = 0; } };
       // 1) Pelota a máxima velocidad contra un palo
       fresh(); let b = st.ball; b.x = FX1 - 60; b.y = GY0; b.vx = B_MAX; b.vy = 0;
@@ -1053,6 +1206,21 @@
       }
       out.taco = "la pelota retrocede " + Math.round(CX - PR - BR - 2 - b.x) + " px y queda a " + Math.round(len(b.x - s3.x, b.y - s3.y) - PR - BR) + " px";
       // 10) Recibir con el costado: el jugador está quieto y le llega un pase a velocidad media
+      // 11) Falta por choque: un jugador entra fuerte por detrás al rival que lleva la pelota
+      fresh(); st.phase = "play"; b = st.ball; const car = st.teams[1][2], hit = st.teams[0][3]; hit.human = true;
+      car.x = CX + 60; car.y = CY; b.x = car.x - PR - BR - 1; b.y = CY; car.vx = -2; hit.x = CX + 120; hit.y = CY; hit.vx = -P_MAX;
+      let fouled = false; for (let i = 0; i < 30 && !fouled; i++) { car.vx = -2; hit.vx = -P_MAX; checkContactFouls(); if (st.phase === "setpiece") { fouled = true; break; } integrate(false); clampOff(); }
+      out.choque_por_detras = fouled ? "falta (" + st.set.type + ")" : "no se cobró";
+      // 12) Botón de falta con un rival cerca, y sin nadie cerca
+      fresh(); st.phase = "play"; const hu = st.teams[0][1], vi = st.teams[1][3]; hu.x = CX; hu.y = CY; vi.x = CX + 30; vi.y = CY;
+      tryHumanFoul(hu); out.boton_cerca = st.phase === "setpiece" ? "falta → " + (st.set.type === "penalty" ? "penal" : "tiro libre") : "nada";
+      fresh(); st.phase = "play"; const hu2 = st.teams[0][1]; hu2.x = CX; hu2.y = CY; tryHumanFoul(hu2);
+      out.boton_lejos = st.phase === "setpiece" ? "falta (no debería)" : "no pasa nada (correcto)";
+      // 13) Falta dentro del área = penal; fuera = tiro libre
+      fresh(); st.phase = "play"; const of1 = st.teams[1][1], vf1 = st.teams[0][3]; vf1.x = FX1 - 80; vf1.y = CY; of1.x = FX1 - 60; of1.y = CY; callFoul(of1, vf1);
+      out.falta_en_area = st.set ? st.set.type : "nada";
+      fresh(); st.phase = "play"; const of2 = st.teams[1][1], vf2 = st.teams[0][3]; vf2.x = CX; vf2.y = CY; of2.x = CX + 20; of2.y = CY; callFoul(of2, vf2);
+      out.falta_lejos = st.set ? st.set.type : "nada";
       out.recepcion = {};
       for (const [label, sp] of [["pase suave", 3], ["pase firme", 5], ["pase fuerte", 7]]) {
         fresh(); b = st.ball; const s4 = st.teams[0][2]; s4.x = CX; s4.y = CY; b.x = CX + 10; b.y = CY - 140; b.vx = 0; b.vy = sp;
@@ -1061,18 +1229,19 @@
       }
       st = saved; return out;
     },
+    forcePenalty(side) { if (st && !st.over) { st.phase = "play"; st.foulCool = 0; setupPenalty(side); } },
     finishSoon(scoreYou, scoreRival) { if (!st) return; st.score = [scoreYou, scoreRival]; st.time = 1; st.phase = "play"; st.frames = 59; },
     human() { if (!st) return null; const h = st.teams[0].find((p) => p.human); return h ? { x: Math.round(h.x), y: Math.round(h.y), role: h.role } : null; },
     simulate(frames, difficulty) {
       cfg.difficulty = difficulty || "normal";
       const saved = st;
-      st = { teams: [makeTeam(0), makeTeam(1)], ball: { x: CX, y: CY, vx: 0, vy: 0 }, score: [0, 0], time: 1e9, frames: 0, phase: "kickoff", phaseT: 0, kickoffSide: 0, paused: false, over: false, msg: "", lastTouch: null, humanRole: "FW" };
+      st = { teams: [makeTeam(0), makeTeam(1)], ball: { x: CX, y: CY, vx: 0, vy: 0 }, score: [0, 0], time: 1e9, frames: 0, phase: "kickoff", phaseT: 0, kickoffSide: 0, paused: false, over: false, msg: "", lastTouch: null, humanRole: "FW", fouls: [0, 0], foulCool: 0, set: null };
       resetPositions();
       const touches = { GK: 0, DF: 0, MF: 0, FW: 0 }, goalsBy = { GK: 0, DF: 0, MF: 0, FW: 0 };
       const m = { passes: 0, passOk: 0, shots: 0, onTarget: 0, ownGoals: 0, shotsBy: { GK: 0, DF: 0, MF: 0, FW: 0 }, passesBy: { GK: 0, DF: 0, MF: 0, FW: 0 } };
       let pendingPass = null, pendingShot = null;
       let holdStart = 0; m.holdSum = 0; m.holdN = 0;
-      m.events = { tackleMiss: { GK: 0, DF: 0, MF: 0, FW: 0 }, tackle: { GK: 0, DF: 0, MF: 0, FW: 0 }, through: { GK: 0, DF: 0, MF: 0, FW: 0 }, sweep: { GK: 0, DF: 0, MF: 0, FW: 0 }, save: { GK: 0, DF: 0, MF: 0, FW: 0 } };
+      m.events = { stuck: { GK: 0, DF: 0, MF: 0, FW: 0 }, foul: { GK: 0, DF: 0, MF: 0, FW: 0 }, freekick: { GK: 0, DF: 0, MF: 0, FW: 0 }, penalty: { GK: 0, DF: 0, MF: 0, FW: 0 }, tackleMiss: { GK: 0, DF: 0, MF: 0, FW: 0 }, tackle: { GK: 0, DF: 0, MF: 0, FW: 0 }, through: { GK: 0, DF: 0, MF: 0, FW: 0 }, sweep: { GK: 0, DF: 0, MF: 0, FW: 0 }, save: { GK: 0, DF: 0, MF: 0, FW: 0 } };
       st.track = { event(type, p) { m.events[type][p.role]++; }, kick(p, type) {
         if (!p.human && type !== "other") { m.holdSum += st.frames - holdStart; m.holdN++; }
         m.side = m.side || { kicks: [0, 0], shots: [0, 0], passes: [0, 0], clears: [0, 0] };
@@ -1098,6 +1267,7 @@
         if (sc !== lastSc) {
           lastSc = sc;
           if (pendingShot) { m.onTarget++; pendingShot = null; }
+          if (st.lastPenalty && st.frames - st.lastPenalty.frame < 120) { m.penGoals = (m.penGoals || 0) + 1; st.lastPenalty = null; }
           if (lastToucher) { goalsBy[lastToucher.role]++; const scorer = st.score[0] > (st._s0 || 0) ? 0 : 1; if (lastToucher.side !== scorer) { m.ownGoals++; m.ownBy = (m.ownBy || "") + lastToucher.role + lastToucher.side + " "; } }
           st._s0 = st.score[0]; pendingPass = null;
         }
