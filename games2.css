@@ -131,3 +131,25 @@
 .pc-slot-wrap .pc-slot { flex:1; }
 .pc-slot-delete { align-self:stretch; min-height:38px; padding:7px 10px; border:1px solid rgba(239,68,68,.4); border-radius:10px; background:rgba(239,68,68,.08); color:#fca5a5; font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; }
 .pc-slot-delete:hover { border-color:#ef4444; background:rgba(239,68,68,.18); color:#fff; }
+
+/* ---------- Fútbol Arena 4v4 ---------- */
+.ar-setup { display:grid; gap:10px; margin-bottom:12px; }
+.ar-row { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 12px; }
+.ar-row .nt-diffs { margin:0; }
+.ar-you { text-align:center; color:var(--gala-dim, #94a3b8); font-size:.88rem; margin:6px 0 10px; }
+.ar-you b { color:var(--gala-gold-bright, #ffd700); }
+.ar-hud { display:flex; justify-content:center; align-items:center; gap:14px; max-width:520px; margin:0 auto 10px; padding:8px 14px; border:1px solid rgba(255,255,255,.08); border-radius:12px; background:rgba(18,25,38,.85); box-shadow:inset 0 -2px 0 var(--gala-green, #10b981); font-family:var(--gala-display, sans-serif); }
+.ar-team { font-size:1rem; letter-spacing:.06em; color:var(--gala-dim, #94a3b8); }
+.ar-team b { font-style:italic; font-size:1.9rem; color:#fff; margin:0 6px; }
+.ar-team.you b { color:#34d399; } .ar-team.rival b { color:#fbbf24; }
+.ar-clock { font-style:italic; font-size:1.5rem; color:var(--gala-gold-bright, #ffd700); min-width:64px; text-align:center; }
+.ar-stage { position:relative; max-width:960px; margin:0 auto; }
+#ar-canvas { display:block; width:100%; height:auto; border-radius:14px; border:1px solid rgba(255,255,255,.1); box-shadow:0 18px 40px rgba(0,0,0,.4); touch-action:none; }
+.ar-touch { display:none; justify-content:space-between; align-items:center; margin-top:12px; }
+.ar-stick { position:relative; width:110px; height:110px; border-radius:50%; border:1px solid rgba(255,255,255,.2); background:rgba(30,41,59,.6); touch-action:none; }
+.ar-stick span { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%; background:rgba(16,185,129,.75); box-shadow:0 4px 12px rgba(0,0,0,.4); }
+.ar-kick { width:96px; height:96px; border-radius:50%; border:2px solid rgba(255,215,0,.6); background:rgba(245,158,11,.2); color:#fde68a; font-family:var(--gala-display, sans-serif); font-weight:700; letter-spacing:.06em; touch-action:none; }
+.ar-kick:active { background:rgba(245,158,11,.45); }
+.ar-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.ar-help { text-align:center; color:var(--gala-dim, #94a3b8); font-size:.8rem; margin-top:10px; line-height:1.5; }
+@media (hover: none), (max-width: 760px) { .ar-touch { display:flex; } }

@@ -15,7 +15,7 @@
   const MODE_LABELS = {
     draft: "Draft", guess: "Adivina el Jugador", flags: "Bandera Mystery", memory: "Memoria",
     grid: "Grid Mundialista", connections: "Conexiones", link: "Cadena Mundialista",
-    nations: "Once de Naciones", penalties: "Penales",
+    nations: "Once de Naciones", penalties: "Penales", arena: "Arena 4v4",
   };
   const COST_VAR = 50;
   const COST_SWAP = 40;
@@ -215,6 +215,7 @@
     { id: "flags_10", text: "Acertá 10 banderas hoy", goal: 10, reward: 30, on: (t, d) => t === "correct" && d.mode === "flags" },
     { id: "nations_done", text: "Completá un Once de Nacionalidades", goal: 1, reward: 50, on: (t, d) => t === "win" && d.mode === "nations" },
     { id: "penalties_win", text: "Ganá una tanda de penales", goal: 1, reward: 50, on: (t, d) => t === "win" && d.mode === "penalties" },
+    { id: "arena_win", text: "Ganá un partido de Arena 4v4", goal: 1, reward: 60, on: (t, d) => t === "win" && d.mode === "arena" },
     { id: "any_3", text: "Ganá 3 desafíos de cualquier modo", goal: 3, reward: 50, on: (t) => t === "win" },
   ];
 
@@ -503,6 +504,7 @@
       if (m === "connections" || m === "link") extra.push(`Errores totales: ${s.errors || 0}`);
       if (m === "nations") extra.push(`Mejor once: ${s.bestOvr ? s.bestOvr + " OVR" : "—"}`);
       if (m === "penalties") extra.push(`Respuestas correctas: ${s.correct || 0}`);
+      if (m === "arena") extra.push(`Goles a favor: ${s.correct || 0} · en contra: ${s.errors || 0}`);
       const pct = s.played ? Math.round((s.wins / s.played) * 100) : 0;
       return `<tr><th scope="row">${esc(MODE_LABELS[m])}</th><td>${s.played}</td><td>${s.wins}</td><td>${s.played ? pct + "%" : "—"}</td><td>${s.correct || 0}</td><td class="ft-extra">${extra.map(esc).join(" · ") || "—"}</td></tr>`;
     }).join("");
