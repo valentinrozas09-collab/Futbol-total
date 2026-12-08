@@ -643,6 +643,12 @@
         const dl = len(dx, dy);
         if (dl > 4) { ix = dx / dl; iy = dy / dl; if (dl < 30) { ix *= dl / 30; iy *= dl / 30; } }
         if (p.ai.kickT) kick = true;
+        // Ve el aviso de contacto prolongado: se separa del rival antes de cometer la falta
+        if (p.holdWarn) {
+          let near = null, nd = Infinity;
+          for (const o of st.teams[1 - p.side]) { const dd = len(o.x - p.x, o.y - p.y); if (dd < nd) { nd = dd; near = o; } }
+          if (near) { const ax = p.x - near.x, ay = p.y - near.y, al = len(ax, ay) || 1; ix = ax / al; iy = ay / al; kick = false; }
+        }
       }
       if (frozen && st.phase === "kickoff") {
         // Durante el saque solo se mueve el que saca, y nadie puede tocar la pelota todavía
@@ -671,6 +677,7 @@
     }
     if (st.phase === "setpiece") enforceSetPiece();
     checkContactFouls(); // antes de resolver el choque, con las velocidades con que llegan
+    checkHolding();
     if (st.phase === "setpiece" && st.set.t === 0) return integrate(true);
     integrate(false);
     if (st.phase === "setpiece") {
@@ -764,6 +771,41 @@
       }
     }
   }
+  // Contacto prolongado: quedarse pegado a un rival más de 1,5 s con la pelota cerca es falta (agarrar/trabar)
+  const HOLD_FRAMES = 90, HOLD_WARN = 50;
+  function checkHolding() {
+    if (st.phase !== "play") { st.holds = {}; return; }
+    st.holds = st.holds || {};
+    const b = st.ball, seen = {};
+    for (const a of st.teams[0]) for (const c of st.teams[1]) {
+      const dist = len(a.x - c.x, a.y - c.y);
+      const key = a.role + "-" + c.role;
+      const nearBall = len((a.x + c.x) / 2 - b.x, (a.y + c.y) / 2 - b.y) < 110;
+      if (dist < PR * 2 + 3 && nearBall) {
+        seen[key] = true;
+        const h = st.holds[key] = (st.holds[key] || 0) + 1;
+        // Quién comete la falta: el que no lleva la pelota; si nadie la lleva, el que empuja contra el otro
+        const aHas = len(a.x - b.x, a.y - b.y) < PR + BR + 8, cHas = len(c.x - b.x, c.y - b.y) < PR + BR + 8;
+        let off;
+        if (aHas && !cHas) off = c; else if (cHas && !aHas) off = a;
+        else {
+          const nx = c.x - a.x, ny = c.y - a.y;
+          off = (a.vx * nx + a.vy * ny) >= (-(c.vx * nx + c.vy * ny)) ? a : c;
+        }
+        off.holdWarn = h >= HOLD_WARN ? h : 0;
+        if (h >= HOLD_FRAMES) {
+          st.holds = {}; off.holdWarn = 0;
+          if (st.track) st.track.event("hold", off);
+          callFoul(off, off === a ? c : a);
+          return;
+        }
+      }
+    }
+    // Se separaron: se reinicia la cuenta (y el aviso)
+    for (const k in st.holds) if (!seen[k]) delete st.holds[k];
+    for (const q of allPlayers()) if (q.holdWarn) { const any = Object.keys(st.holds).length; if (!any) q.holdWarn = 0; }
+  }
+
   // Falta intencional del usuario (botón FALTA): solo si hay un rival al alcance
   function tryHumanFoul(p) {
     let victim = null, best = FOUL_REACH;
@@ -1007,6 +1049,10 @@
         ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fill();
       }
       if (p.human) { ctx.beginPath(); ctx.arc(x, y, PR + 7, 0, Math.PI * 2); ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2.5; ctx.stroke(); }
+      if (p.holdWarn && st.phase === "play") {
+        const k = clamp((p.holdWarn - HOLD_WARN) / (HOLD_FRAMES - HOLD_WARN), 0, 1);
+        ctx.beginPath(); ctx.arc(x, y, PR + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.strokeStyle = "rgba(239,68,68,.95)"; ctx.lineWidth = 3.5; ctx.stroke();
+      }
       ctx.fillStyle = "#0b1120"; ctx.font = "bold 10px Inter, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(ROLE_ES[p.role], x, y + 1);
     }
@@ -1072,7 +1118,7 @@
         <button type="button" class="btn ${st ? "btn-accent" : "btn-primary"}" id="ar-start">${st ? (st.over ? "Jugar otro partido" : "Reiniciar partido") : "▶ Jugar partido"}</button>
         ${playing ? `<button type="button" class="btn btn-hint" id="ar-pause">${st.paused ? "Reanudar" : "Pausa (P)"}</button>` : ""}
       </div>
-      <p class="ar-help">⌨️ Flechas o WASD para moverte · <b>Espacio</b> o <b>X</b> para patear (si lo mantenés, patea al tocar la pelota) · <b>F</b> hacer falta (si hay un rival cerca) · <b>P</b> pausa. En el celular: joystick a la izquierda y botones FALTA y PATEAR (girá el teléfono para ver la cancha más grande). Falta lejos del arco: tiro libre. Falta dentro del área: penal.</p>`;
+      <p class="ar-help">⌨️ Flechas o WASD para moverte · <b>Espacio</b> o <b>X</b> para patear (si lo mantenés, patea al tocar la pelota) · <b>F</b> hacer falta (si hay un rival cerca) · <b>P</b> pausa. En el celular: joystick a la izquierda y botones FALTA y PATEAR (girá el teléfono para ver la cancha más grande). Falta lejos del arco: tiro libre. Falta dentro del área: penal. Quedarse pegado a un rival más de 1,5 s también es falta (el anillo rojo avisa).</p>`;
     canvas = root.querySelector("#ar-canvas"); ctx = canvas.getContext("2d"); hud = root.querySelector("#ar-hud");
     root.querySelectorAll("[data-ar-role]").forEach((b) => b.addEventListener("click", () => { cfg.role = b.dataset.arRole; render(); }));
     root.querySelectorAll("[data-ar-diff]").forEach((b) => b.addEventListener("click", () => { cfg.difficulty = b.dataset.arDiff; render(); }));
@@ -1221,6 +1267,15 @@
       out.falta_en_area = st.set ? st.set.type : "nada";
       fresh(); st.phase = "play"; const of2 = st.teams[1][1], vf2 = st.teams[0][3]; vf2.x = CX; vf2.y = CY; of2.x = CX + 20; of2.y = CY; callFoul(of2, vf2);
       out.falta_lejos = st.set ? st.set.type : "nada";
+      // 14) Pegado a un rival: el rival (sin pelota) se queda empujando al que la lleva
+      const holdTest = (frames) => {
+        fresh(); st.phase = "play"; st.holds = {}; b = st.ball; const car2 = st.teams[0][2], hol = st.teams[1][1];
+        car2.x = CX; car2.y = CY; b.x = CX + PR + BR + 1; b.y = CY; hol.x = CX - PR * 2 - 1; hol.y = CY;
+        for (let i = 0; i < frames && st.phase === "play"; i++) { hol.vx = 1.2; hol.vy = 0; car2.vx = car2.vy = 0; checkHolding(); integrate(false); clampOff(); b.x = car2.x + PR + BR + 1; b.y = car2.y; b.vx = b.vy = 0; }
+        return st.phase === "setpiece" ? "falta " + (st.set.side === 0 ? "del rival" : "de tu equipo") : "no se cobró";
+      };
+      out.pegado_2s = holdTest(120);
+      out.pegado_1s = holdTest(60);
       out.recepcion = {};
       for (const [label, sp] of [["pase suave", 3], ["pase firme", 5], ["pase fuerte", 7]]) {
         fresh(); b = st.ball; const s4 = st.teams[0][2]; s4.x = CX; s4.y = CY; b.x = CX + 10; b.y = CY - 140; b.vx = 0; b.vy = sp;
@@ -1241,7 +1296,7 @@
       const m = { passes: 0, passOk: 0, shots: 0, onTarget: 0, ownGoals: 0, shotsBy: { GK: 0, DF: 0, MF: 0, FW: 0 }, passesBy: { GK: 0, DF: 0, MF: 0, FW: 0 } };
       let pendingPass = null, pendingShot = null;
       let holdStart = 0; m.holdSum = 0; m.holdN = 0;
-      m.events = { stuck: { GK: 0, DF: 0, MF: 0, FW: 0 }, foul: { GK: 0, DF: 0, MF: 0, FW: 0 }, freekick: { GK: 0, DF: 0, MF: 0, FW: 0 }, penalty: { GK: 0, DF: 0, MF: 0, FW: 0 }, tackleMiss: { GK: 0, DF: 0, MF: 0, FW: 0 }, tackle: { GK: 0, DF: 0, MF: 0, FW: 0 }, through: { GK: 0, DF: 0, MF: 0, FW: 0 }, sweep: { GK: 0, DF: 0, MF: 0, FW: 0 }, save: { GK: 0, DF: 0, MF: 0, FW: 0 } };
+      m.events = { hold: { GK: 0, DF: 0, MF: 0, FW: 0 }, stuck: { GK: 0, DF: 0, MF: 0, FW: 0 }, foul: { GK: 0, DF: 0, MF: 0, FW: 0 }, freekick: { GK: 0, DF: 0, MF: 0, FW: 0 }, penalty: { GK: 0, DF: 0, MF: 0, FW: 0 }, tackleMiss: { GK: 0, DF: 0, MF: 0, FW: 0 }, tackle: { GK: 0, DF: 0, MF: 0, FW: 0 }, through: { GK: 0, DF: 0, MF: 0, FW: 0 }, sweep: { GK: 0, DF: 0, MF: 0, FW: 0 }, save: { GK: 0, DF: 0, MF: 0, FW: 0 } };
       st.track = { event(type, p) { m.events[type][p.role]++; }, kick(p, type) {
         if (!p.human && type !== "other") { m.holdSum += st.frames - holdStart; m.holdN++; }
         m.side = m.side || { kicks: [0, 0], shots: [0, 0], passes: [0, 0], clears: [0, 0] };
