@@ -239,6 +239,7 @@ body .career-panel, .ft-modal {
 .screen.active:not(.draft-screen)::before {
   left: 30%;
   right: 30%;
+  width: auto; /* anula el width: 84% de style.css (sumado a left/right desbordaba el panel) */
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--gala-green), transparent);
   opacity: .7;

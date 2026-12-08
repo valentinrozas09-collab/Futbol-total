@@ -153,3 +153,15 @@
 .ar-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:14px; }
 .ar-help { text-align:center; color:var(--gala-dim, #94a3b8); font-size:.8rem; margin-top:10px; line-height:1.5; }
 @media (hover: none), (max-width: 760px) { .ar-touch { display:flex; } }
+
+/* Arena 4v4: especialidades por puesto */
+.ar-skills { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; max-width:960px; margin:6px auto 10px; }
+.ar-skill { display:grid; gap:3px; padding:9px 11px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:rgba(30,41,59,.55); font-size:.74rem; color:var(--gala-dim, #94a3b8); line-height:1.35; }
+.ar-skill b { font-family:var(--gala-display, sans-serif); font-size:.9rem; letter-spacing:.06em; color:#fff; }
+.ar-skill.is-you { border-color:rgba(255,215,0,.6); background:rgba(255,215,0,.08); }
+.ar-skill.is-you b { color:var(--gala-gold-bright, #ffd700); }
+@media (max-width: 760px) { .ar-skills { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+/* La línea de fondo del arco de Penales no debe pasar el borde del panel en pantallas angostas */
+@media (max-width: 600px) { .pk-goal::after { left: -8px; right: -8px; } }
+/* Botones de Arena juntos y centrados (el estilo general de .btn usa margen automático) */
+.ar-actions .btn { margin: 0; }
