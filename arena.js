@@ -18,16 +18,16 @@
   const GOAL_H = 140, GOAL_D = 34;            // alto del arco y profundidad de la red
   const GY0 = CY - GOAL_H / 2, GY1 = CY + GOAL_H / 2;
   const PR = 15, BR = 9, POST_R = 6;          // radios: jugador, pelota, palo
-  const P_ACCEL = 0.3, P_DAMP = 0.9, P_MAX = 2.75; // jugadores más lentos: el juego se piensa más
-  const B_DAMP = 0.988, B_MAX = 13;
-  const KICK = 9.5, KICK_RANGE = PR + BR + 5, KICK_COOLDOWN = 14;
+  const P_ACCEL = 0.36, P_DAMP = 0.9, P_MAX = 3.0;
+  const B_DAMP = 0.99, B_MAX = 15;          // la pelota corre más y frena menos
+  const KICK = 11, KICK_RANGE = PR + BR + 5, KICK_COOLDOWN = 10;
   const ROLES = ["GK", "DF", "MF", "FW"];
   const ROLE_ES = { GK: "ARQ", DF: "DEF", MF: "MED", FW: "DEL" };
   const ROLE_NAME = { GK: "Arquero", DF: "Defensor", MF: "Mediocampista", FW: "Delantero" };
   const DIFF = {
-    easy:   { label: "Fácil",   rival: { speed: 0.82, react: 14, noise: 0.28, power: 0.85 }, mate: { speed: 0.95, react: 8, noise: 0.14, power: 0.95 } },
-    normal: { label: "Normal",  rival: { speed: 0.97, react: 8,  noise: 0.14, power: 0.95 }, mate: { speed: 0.97, react: 8, noise: 0.14, power: 0.95 } },
-    hard:   { label: "Difícil", rival: { speed: 1.14, react: 3,  noise: 0.04, power: 1.08 }, mate: { speed: 1.0,  react: 6, noise: 0.1,  power: 1.0 } },
+    easy:   { label: "Fácil",   rival: { speed: 0.82, react: 8,  noise: 0.28, power: 0.85 }, mate: { speed: 0.95, react: 4, noise: 0.14, power: 0.95 } },
+    normal: { label: "Normal",  rival: { speed: 0.97, react: 4,  noise: 0.14, power: 0.95 }, mate: { speed: 0.97, react: 4, noise: 0.14, power: 0.95 } },
+    hard:   { label: "Difícil", rival: { speed: 1.14, react: 2,  noise: 0.04, power: 1.08 }, mate: { speed: 1.0,  react: 3, noise: 0.1,  power: 1.0 } },
   };
   const DURATIONS = [2, 3, 5];
   const POSTS = [[FX0, GY0], [FX0, GY1], [FX1, GY0], [FX1, GY1]];
@@ -183,9 +183,10 @@
       let lane = Infinity;
       for (const o of st.teams[1 - p.side]) {
         const r = distToSegment(o.x, o.y, b.x, b.y, tx, ty);
-        lane = Math.min(lane, r.d - r.t * segLen * 0.12); // cuanto más lejos va la pelota, más tiempo tiene el rival para cortarla
+        // Cuanto más lejos va la pelota, más tiempo tiene el rival para cortarla (y cuanto más rápido es, más cubre)
+        lane = Math.min(lane, r.d - r.t * segLen * 0.135 * (speedOf(o) / 2.75));
       }
-      if (lane < 24) continue;
+      if (lane < 26) continue;
       const progress = (tx - b.x) * d;
       const free = Math.min(nearestOpp(p.side, tx, ty).d, 140);
       const shotThreat = Math.max(0, 1 - Math.abs(oppGoalX(p.side) - tx) / 330) * (Math.abs(ty - CY) < 150 ? 1 : 0.4);
@@ -227,20 +228,20 @@
     }
     if (p.role === "DF") {
       // Juega simple; si lo presionan cerca de su arco y no hay pase, despeja a la banda
-      if (pass && (pressure < 70 || pass.v > 70)) return pass;
+      if (pass && (pressure < 80 || pass.v > 60)) return pass;
       if (pressure < 45 && inOwnBox(p.side, b.x, b.y)) return clearBall(p);
       if (carry && carry.clear > 55) return { carry: carry.a };
       return pass || clearBall(p);
     }
     if (p.role === "MF") {
       // Organizador: prioriza el pase que hace progresar; conduce si tiene espacio
-      if (pass && (pass.v > 60 || pressure < 55)) return pass;
+      if (pass && (pass.v > 55 || pressure < 60)) return pass;
       if (carry && carry.clear > 45) return { carry: carry.a };
       if (shot && shot.q > 0.3) return shot;
       return pass || (carry ? { carry: carry.a } : clearBall(p));
     }
     // Delantero: encara y remata; descarga solo si está muy presionado o un compañero queda mejor
-    if (shot && shot.q > 0.2 && Math.abs(oppGoalX(p.side) - b.x) < 220) return shot;
+    if (shot && shot.q > 0.2 && Math.abs(oppGoalX(p.side) - b.x) < 250) return shot;
     if (carry && carry.clear > 35) return { carry: carry.a };
     if (pass && (pressure < 40 || (pass.to && pass.to.role === "FW"))) return pass;
     if (shot && shot.q > 0.12) return shot;
@@ -262,6 +263,10 @@
     const rx = p.x - bx, ry = p.y - by;
     const behind = -(rx * ax + ry * ay); // >0 si el jugador está detrás de la pelota respecto del objetivo
     const lateral = Math.abs(rx * -ay + ry * ax);
+    if (plan.carry === undefined) {
+      const dl = len(rx, ry) || 1, aligned = behind / dl;
+      if (aligned > (plan.pass ? 0.78 : 0.62) && dl < KICK_RANGE + 6) { p.ai.tx = bx + ax * 4; p.ai.ty = by + ay * 4; p.ai.slow = 1; p.ai.kickT = plan; return; }
+    }
     if (behind < PR * 0.6 || lateral > PR + BR) {
       // Rodear la pelota sin empujarla hacia atrás
       const sideSign = (rx * -ay + ry * ax) >= 0 ? 1 : -1;
@@ -427,7 +432,7 @@
       else {
         // Cerca de la pelota decide más seguido (para conducir y patear con precisión)
         const near = len(p.x - st.ball.x, p.y - st.ball.y) < 70;
-        if (--p.ai.timer <= 0) { p.ai.timer = near ? Math.min(prof.react, 3) : prof.react; aiThink(p, prof); }
+        if (--p.ai.timer <= 0) { p.ai.timer = near ? Math.min(prof.react, 2) : prof.react; aiThink(p, prof); }
         // Separación entre compañeros para no amontonarse
         let sx = 0, sy = 0;
         for (const m of st.teams[p.side]) if (m !== p) { const dx = p.x - m.x, dy = p.y - m.y, dd = len(dx, dy); if (dd < 60 && dd > 0) { sx += dx / dd * (60 - dd) / 60; sy += dy / dd * (60 - dd) / 60; } }
@@ -459,7 +464,7 @@
     if (!p.human && p.ai.kickT) {
       // La IA patea hacia su objetivo (con error según dificultad) si el ángulo es razonable
       let tx = p.ai.kickT.x - b.x, ty = p.ai.kickT.y - b.y; const tl = len(tx, ty) || 1; tx /= tl; ty /= tl;
-      if (kx * tx + ky * ty < 0.7) return;
+      if (kx * tx + ky * ty < 0.62) return;
       // Error de puntería según dificultad (los pases son más precisos que los remates)
       const err = prof.noise * (p.ai.kickT.pass ? 0.6 : 1);
       const ang = Math.atan2(ty, tx) + (Math.random() - 0.5) * 2 * err;
@@ -714,7 +719,9 @@
       const touches = { GK: 0, DF: 0, MF: 0, FW: 0 }, goalsBy = { GK: 0, DF: 0, MF: 0, FW: 0 };
       const m = { passes: 0, passOk: 0, shots: 0, onTarget: 0, ownGoals: 0, shotsBy: { GK: 0, DF: 0, MF: 0, FW: 0 }, passesBy: { GK: 0, DF: 0, MF: 0, FW: 0 } };
       let pendingPass = null, pendingShot = null;
+      let holdStart = 0; m.holdSum = 0; m.holdN = 0;
       st.track = { kick(p, type) {
+        if (!p.human && type !== "other") { m.holdSum += st.frames - holdStart; m.holdN++; }
         m.side = m.side || { kicks: [0, 0], shots: [0, 0], passes: [0, 0], clears: [0, 0] };
         m.side.kicks[p.side]++; if (type === "shot") m.side.shots[p.side]++; if (type === "pass") m.side.passes[p.side]++; if (type === "clear") m.side.clears[p.side]++;
         if (type === "pass") { m.passes++; m.passesBy[p.role]++; pendingPass = p; }
@@ -727,7 +734,7 @@
           const t = st.lastTouch;
           if (pendingPass && t !== pendingPass) { if (t.side === pendingPass.side) m.passOk++; pendingPass = null; }
           if (pendingShot && t !== pendingShot.p) { if (t.side !== pendingShot.p.side && t.role === "GK") m.onTarget++; pendingShot = null; }
-          lastToucher = t; touches[t.role]++;
+          lastToucher = t; touches[t.role]++; holdStart = st.frames;
         }
         const sc = st.score[0] + st.score[1];
         if (sc !== lastSc) {
