@@ -18,8 +18,12 @@
   const GOAL_H = 140, GOAL_D = 34;            // alto del arco y profundidad de la red
   const GY0 = CY - GOAL_H / 2, GY1 = CY + GOAL_H / 2;
   const PR = 15, BR = 9, POST_R = 6;          // radios: jugador, pelota, palo
-  const P_ACCEL = 0.36, P_DAMP = 0.9, P_MAX = 3.0;
-  const B_DAMP = 0.99, B_MAX = 15;          // la pelota corre más y frena menos
+  // Jugadores: aceleración hacia la velocidad deseada, frenado más fuerte al soltar o al cambiar de sentido
+  const P_ACCEL = 0.3, P_BRAKE = 0.42, P_MAX = 3.0;
+  // Pelota: resistencia del aire (proporcional) + rozamiento del césped (constante) hasta detenerse
+  const B_DAMP = 0.992, B_ROLL = 0.018, B_STOP = 0.05, B_MAX = 15;
+  const SUBSTEPS = 3;                       // subpasos por cuadro: evita que la pelota atraviese palos o jugadores
+  const WALL_REST = 0.72, WALL_FRICTION = 0.92, POST_REST = 0.8;
   const KICK = 11, KICK_RANGE = PR + BR + 5, KICK_COOLDOWN = 10;
   const ROLES = ["GK", "DF", "MF", "FW"];
   const ROLE_ES = { GK: "ARQ", DF: "DEF", MF: "MED", FW: "DEL" };
@@ -79,6 +83,8 @@
     // El equipo que saca pone a su delantero junto a la pelota
     const taker = st.teams[st.kickoffSide].find((p) => p.role === "FW");
     taker.x = CX - attackDir(st.kickoffSide) * (PR + BR + 2); taker.y = CY;
+    b.px = b.x; b.py = b.y; b.trail = [];
+    for (const team of st.teams) for (const p of team) { p.px = p.x; p.py = p.y; p.dir = p.side === 0 ? 0 : Math.PI; }
     st.phase = "kickoff"; st.phaseT = 75;
   }
 
@@ -104,9 +110,31 @@
     return { d: len(px - (ax + vx * t), py - (ay + vy * t)), t };
   }
   // Posición de la pelota dentro de t cuadros (con el frenado del césped)
+  // Avance de la pelota según el modelo de frenado (aire + césped)
+  function ballSpeedAfter(v) { v *= B_DAMP; return v > B_ROLL + B_STOP ? v - B_ROLL : 0; }
+  // Trayectoria prevista de la pelota (se calcula una vez por cuadro y se reutiliza)
+  let predCache = { frame: -1, pts: null };
   function predictBall(t) {
-    const b = st.ball, f = (1 - Math.pow(B_DAMP, t)) / (1 - B_DAMP);
-    return { x: clamp(b.x + b.vx * f, FX0 + BR, FX1 - BR), y: clamp(b.y + b.vy * f, FY0 + BR, FY1 - BR) };
+    const b = st.ball;
+    if (predCache.frame !== st.frames || predCache.pts === null || predCache.ref !== b) {
+      const pts = [{ x: b.x, y: b.y }];
+      let x = b.x, y = b.y, sp = len(b.vx, b.vy); const ux = sp ? b.vx / sp : 0, uy = sp ? b.vy / sp : 0;
+      for (let i = 1; i <= 130; i++) { sp = ballSpeedAfter(sp); x += ux * sp; y += uy * sp; pts.push({ x, y }); }
+      predCache = { frame: st.frames, pts, ref: b };
+    }
+    const q = predCache.pts[Math.min(t, 130)];
+    return { x: clamp(q.x, FX0 + BR, FX1 - BR), y: clamp(q.y, FY0 + BR, FY1 - BR) };
+  }
+  // Velocidad inicial para que la pelota recorra "dist" y llegue con "arrive" de velocidad
+  const PASS_ARRIVE = 3.2; // velocidad con la que el pase llega al compañero (firme, difícil de cortar)
+  const PASS_TABLE = (() => {
+    const out = [];
+    for (let v0 = 2; v0 <= B_MAX; v0 += 0.05) { let v = v0, d = 0; while (v > PASS_ARRIVE) { v = ballSpeedAfter(v); d += v; } out.push([v0, d]); }
+    return out;
+  })();
+  function speedForDistance(dist) {
+    for (const [v0, d] of PASS_TABLE) if (d >= dist) return v0;
+    return B_MAX;
   }
   const speedOf = (p) => P_MAX * (p.human ? 1 : (p.side === 0 ? DIFF[cfg.difficulty].mate : DIFF[cfg.difficulty].rival).speed);
   // Primer punto de la trayectoria de la pelota al que el jugador llega a tiempo
@@ -192,7 +220,7 @@
       const shotThreat = Math.max(0, 1 - Math.abs(oppGoalX(p.side) - tx) / 330) * (Math.abs(ty - CY) < 150 ? 1 : 0.4);
       let v = progress * 0.55 + free * 0.7 + Math.min(lane, 90) * 0.4 + shotThreat * 120 - segLen * 0.08;
       if (progress < -20) v -= 60; // pases hacia atrás solo si no hay otra opción
-      if (!best || v > best.v) best = { x: tx, y: ty, v, pass: true, to: m, power: clamp(segLen * (1 - B_DAMP) + 2.6, 3.6, KICK * 0.95) };
+      if (!best || v > best.v) best = { x: tx, y: ty, v, pass: true, to: m, power: clamp(speedForDistance(segLen), 3.6, KICK * 0.95) };
     }
     return best;
   }
@@ -415,6 +443,9 @@
   // ---------------------------------------------------------------- Simulación
   function step() {
     const diff = DIFF[cfg.difficulty];
+    for (const p of allPlayers()) if (p.kickFx) p.kickFx--;
+    if (st.netHit && st.netHit.t > 0) st.netHit.t--;
+    const b0 = st.ball; b0.trail = b0.trail || []; b0.trail.push({ x: b0.x, y: b0.y, s: len(b0.vx, b0.vy) }); if (b0.trail.length > 7) b0.trail.shift();
     if (st.phase === "kickoff") { if (--st.phaseT <= 0) st.phase = "play"; }
     else if (st.phase === "goal") { if (--st.phaseT <= 0) { resetPositions(); } return integrate(true); }
     if (st.phase === "play") {
@@ -446,9 +477,16 @@
         ix = iy = 0; kick = false;
       }
       const speed = p.human ? 1 : prof.speed * (p.ai.slow || 1);
-      p.vx = (p.vx + ix * P_ACCEL * speed) * P_DAMP; p.vy = (p.vy + iy * P_ACCEL * speed) * P_DAMP;
-      const sp = len(p.vx, p.vy), max = P_MAX * speed * (kick ? 0.85 : 1);
-      if (sp > max) { p.vx *= max / sp; p.vy *= max / sp; }
+      const max = P_MAX * speed * (kick ? 0.85 : 1);
+      const wantX = ix * max, wantY = iy * max;
+      // Si suelta los controles o cambia de sentido frena más fuerte que cuando acelera
+      const reversing = wantX * p.vx + wantY * p.vy < 0;
+      const rate = (ix === 0 && iy === 0) || reversing ? P_BRAKE : P_ACCEL * Math.max(0.6, speed);
+      let ddx = wantX - p.vx, ddy = wantY - p.vy; const dd = len(ddx, ddy);
+      if (dd > rate) { ddx *= rate / dd; ddy *= rate / dd; }
+      p.vx += ddx; p.vy += ddy;
+      if (Math.abs(p.vx) < 0.01) p.vx = 0; if (Math.abs(p.vy) < 0.01) p.vy = 0;
+      p.dir = (ix || iy) ? Math.atan2(iy, ix) : (len(p.vx, p.vy) > 0.3 ? Math.atan2(p.vy, p.vx) : p.dir);
       if (p.cool > 0) p.cool--;
       p.kicking = kick;
       if (kick && p.cool === 0 && st.phase === "play") tryKick(p, prof);
@@ -473,8 +511,12 @@
       // La IA controla la dirección: el remate apenas conserva la velocidad previa de la pelota
       b.vx *= 0.2; b.vy *= 0.2;
       p.ai.kickT = null;
+    } else {
+      // Pateo del usuario: conserva algo de la velocidad previa y suma el impulso de la carrera
+      b.vx = b.vx * 0.35 + p.vx * 0.3; b.vy = b.vy * 0.35 + p.vy * 0.3;
     }
     b.vx += kx * power; b.vy += ky * power;
+    p.kickFx = 12;
     const bs = len(b.vx, b.vy); if (bs > B_MAX) { b.vx *= B_MAX / bs; b.vy *= B_MAX / bs; }
     p.cool = KICK_COOLDOWN; st.lastTouch = p;
     if (p.human) st.kickFlash = 8;
@@ -482,40 +524,65 @@
   }
 
   function integrate(onlyBall) {
-    const b = st.ball;
-    if (!onlyBall) for (const p of allPlayers()) {
-      p.x += p.vx; p.y += p.vy;
-      // Los jugadores no salen de la cancha (pueden pisar apenas la línea de fondo)
-      p.x = clamp(p.x, FX0 - 20, FX1 + 20); p.y = clamp(p.y, FY0 - 20, FY1 + 20);
-    }
-    b.vx *= B_DAMP; b.vy *= B_DAMP;
-    b.x += b.vx; b.y += b.vy;
-    // Paredes de la cancha, con la boca del arco abierta
-    const inMouth = b.y > GY0 && b.y < GY1;
-    if (b.y < FY0 + BR) { b.y = FY0 + BR; b.vy = Math.abs(b.vy) * 0.7; }
-    if (b.y > FY1 - BR) { b.y = FY1 - BR; b.vy = -Math.abs(b.vy) * 0.7; }
-    if (!inMouth) {
-      if (b.x < FX0 + BR) { b.x = FX0 + BR; b.vx = Math.abs(b.vx) * 0.7; }
-      if (b.x > FX1 - BR) { b.x = FX1 - BR; b.vx = -Math.abs(b.vx) * 0.7; }
-    } else {
-      // Red del arco
-      if (b.x < FX0 - GOAL_D + BR) { b.x = FX0 - GOAL_D + BR; b.vx = Math.abs(b.vx) * 0.3; }
-      if (b.x > FX1 + GOAL_D - BR) { b.x = FX1 + GOAL_D - BR; b.vx = -Math.abs(b.vx) * 0.3; }
-      if (b.x < FX0 || b.x > FX1) { if (b.y < GY0 + BR) { b.y = GY0 + BR; b.vy = Math.abs(b.vy) * 0.5; } if (b.y > GY1 - BR) { b.y = GY1 - BR; b.vy = -Math.abs(b.vy) * 0.5; } }
-    }
-    for (const [px, py] of POSTS) collideStatic(b, BR, px, py, POST_R, 0.8);
-    if (!onlyBall) {
-      const ps = allPlayers();
-      for (let i = 0; i < ps.length; i++) {
-        for (let j = i + 1; j < ps.length; j++) collide(ps[i], PR, 1, ps[j], PR, 1, 0.5);
-        collide(ps[i], PR, 3, b, BR, 1, 0.45, true);
-        for (const [px, py] of POSTS) collideStatic(ps[i], PR, px, py, POST_R, 0.3);
+    const b = st.ball, ps = allPlayers();
+    // Guardar posición anterior para dibujar con suavizado entre cuadros
+    b.px = b.x; b.py = b.y; for (const p of ps) { p.px = p.x; p.py = p.y; }
+    // Frenado de la pelota: aire + césped (se detiene del todo a baja velocidad)
+    const sp = len(b.vx, b.vy);
+    if (sp > 0) { const ns = ballSpeedAfter(sp); b.vx *= ns / sp; b.vy *= ns / sp; }
+    for (let k = 0; k < SUBSTEPS; k++) {
+      if (!onlyBall) for (const p of ps) {
+        p.x += p.vx / SUBSTEPS; p.y += p.vy / SUBSTEPS;
+        // Los jugadores no salen de la cancha (pueden pisar apenas la línea de fondo)
+        p.x = clamp(p.x, FX0 - 20, FX1 + 20); p.y = clamp(p.y, FY0 - 20, FY1 + 20);
+      }
+      b.x += b.vx / SUBSTEPS; b.y += b.vy / SUBSTEPS;
+      ballWalls(b);
+      for (const [px, py] of POSTS) collideStatic(b, BR, px, py, POST_R, POST_REST);
+      if (!onlyBall) {
+        for (let i = 0; i < ps.length; i++) {
+          for (let j = i + 1; j < ps.length; j++) collide(ps[i], PR, 1, ps[j], PR, 1, 0.3);
+          collide(ps[i], PR, 3, b, BR, 1, 0, true);
+          ballControl(ps[i], b);
+          for (const [px, py] of POSTS) collideStatic(ps[i], PR, px, py, POST_R, 0.2);
+        }
+      }
+      // ¿Gol? (se revisa en cada subpaso)
+      if (st.phase === "play") {
+        if (b.x < FX0 - BR && b.y > GY0 && b.y < GY1) { goal(1); break; }
+        if (b.x > FX1 + BR && b.y > GY0 && b.y < GY1) { goal(0); break; }
       }
     }
-    // ¿Gol?
-    if (st.phase === "play") {
-      if (b.x < FX0 - BR && b.y > GY0 && b.y < GY1) goal(1);
-      else if (b.x > FX1 + BR && b.y > GY0 && b.y < GY1) goal(0);
+    const bs = len(b.vx, b.vy); if (bs > 0.5) b.rot = (b.rot || 0) + bs / BR;
+  }
+
+  // Control de pelota: con contacto suave, la pelota acompaña el movimiento del pie (permite girar conduciendo).
+  // Solo actúa a baja velocidad relativa, así que no frena pases ni remates.
+  function ballControl(p, b) {
+    const dx = b.x - p.x, dy = b.y - p.y, gap = len(dx, dy) - PR - BR;
+    if (gap > 4 || p.cool > KICK_COOLDOWN - 4) return;
+    const rvx = b.vx - p.vx, rvy = b.vy - p.vy, rel = len(rvx, rvy);
+    if (rel > 2.6 || len(p.vx, p.vy) < 0.4) return;
+    const k = 0.32 / SUBSTEPS;
+    b.vx -= rvx * k; b.vy -= rvy * k;
+    // Mantiene la pelota apoyada en el borde del jugador (sin pegarla del todo)
+    const d = len(dx, dy) || 1, want = PR + BR + 1;
+    b.x = p.x + dx / d * (d + (want - d) * 0.15); b.y = p.y + dy / d * (d + (want - d) * 0.15);
+  }
+
+  // Rebote en las bandas: pierde velocidad normal (rebote) y un poco de la tangencial (fricción)
+  function ballWalls(b) {
+    const inMouth = b.y > GY0 && b.y < GY1;
+    if (b.y < FY0 + BR) { b.y = FY0 + BR; b.vy = Math.abs(b.vy) * WALL_REST; b.vx *= WALL_FRICTION; }
+    if (b.y > FY1 - BR) { b.y = FY1 - BR; b.vy = -Math.abs(b.vy) * WALL_REST; b.vx *= WALL_FRICTION; }
+    if (!inMouth) {
+      if (b.x < FX0 + BR) { b.x = FX0 + BR; b.vx = Math.abs(b.vx) * WALL_REST; b.vy *= WALL_FRICTION; }
+      if (b.x > FX1 - BR) { b.x = FX1 - BR; b.vx = -Math.abs(b.vx) * WALL_REST; b.vy *= WALL_FRICTION; }
+    } else {
+      // Red del arco: absorbe casi todo el impulso
+      if (b.x < FX0 - GOAL_D + BR) { b.x = FX0 - GOAL_D + BR; b.vx = Math.abs(b.vx) * 0.2; b.vy *= 0.6; st.netHit = { side: 0, t: 14 }; }
+      if (b.x > FX1 + GOAL_D - BR) { b.x = FX1 + GOAL_D - BR; b.vx = -Math.abs(b.vx) * 0.2; b.vy *= 0.6; st.netHit = { side: 1, t: 14 }; }
+      if (b.x < FX0 || b.x > FX1) { if (b.y < GY0 + BR) { b.y = GY0 + BR; b.vy = Math.abs(b.vy) * 0.4; } if (b.y > GY1 - BR) { b.y = GY1 - BR; b.vy = -Math.abs(b.vy) * 0.4; } }
     }
   }
 
@@ -527,7 +594,14 @@
     c.x += nx * overlap * (ma / tm); c.y += ny * overlap * (ma / tm);
     const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
     if (rv > 0) return;
+    // Pelota: si el contacto es suave queda pegada al pie (conducción); si es fuerte, rebota
+    if (isBall) rest = -rv < 2.2 ? 0.02 : 0.42;
     const imp = -(1 + rest) * rv / (1 / ma + 1 / mc);
+    if (isBall) {
+      // Arrastre: la pelota toma parte del movimiento lateral del jugador (efecto al conducir)
+      const tx = -ny, ty = nx, tv = (a.vx - c.vx) * tx + (a.vy - c.vy) * ty;
+      c.vx += tx * tv * 0.12; c.vy += ty * tv * 0.12;
+    }
     a.vx -= imp * nx / ma; a.vy -= imp * ny / ma;
     c.vx += imp * nx / mc; c.vy += imp * ny / mc;
     if (isBall && st) {
@@ -571,9 +645,12 @@
 
   // ---------------------------------------------------------------- Dibujo
   let canvas, ctx, hud;
-  function draw() {
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function draw(alpha) {
     if (!ctx) return;
+    const t = alpha === undefined ? 1 : clamp(alpha, 0, 1);
     const b = st.ball;
+    const bx = lerp(b.px ?? b.x, b.x, t), by = lerp(b.py ?? b.y, b.y, t);
     ctx.clearRect(0, 0, W, H);
     // Césped liso con dos tonos suaves
     const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#14532d"); g.addColorStop(1, "#166534");
@@ -583,23 +660,48 @@
     ctx.beginPath(); ctx.moveTo(CX, FY0); ctx.lineTo(CX, FY1); ctx.stroke();
     ctx.beginPath(); ctx.arc(CX, CY, 60, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeRect(FX0, CY - 150, 130, 300); ctx.strokeRect(FX1 - 130, CY - 150, 130, 300);
-    // Arcos
-    ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.strokeStyle = "rgba(255,255,255,.85)";
-    ctx.fillRect(FX0 - GOAL_D, GY0, GOAL_D, GOAL_H); ctx.strokeRect(FX0 - GOAL_D, GY0, GOAL_D, GOAL_H);
-    ctx.fillRect(FX1, GY0, GOAL_D, GOAL_H); ctx.strokeRect(FX1, GY0, GOAL_D, GOAL_H);
+    // Arcos con red (la red se sacude cuando la pelota pega en ella)
+    for (const side of [0, 1]) {
+      const x0 = side === 0 ? FX0 - GOAL_D : FX1, hit = st.netHit && st.netHit.side === side ? st.netHit.t : 0;
+      const shake = hit ? Math.sin(hit * 1.3) * hit * 0.25 : 0;
+      ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.fillRect(x0, GY0, GOAL_D, GOAL_H);
+      ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 1;
+      for (let yy = GY0 + 10; yy < GY1; yy += 10) { ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x0 + GOAL_D, yy + shake); ctx.stroke(); }
+      for (let xx = x0 + 8; xx < x0 + GOAL_D; xx += 8) { ctx.beginPath(); ctx.moveTo(xx + shake, GY0); ctx.lineTo(xx + shake, GY1); ctx.stroke(); }
+      ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 2; ctx.strokeRect(x0, GY0, GOAL_D, GOAL_H);
+    }
     ctx.fillStyle = "#f8fafc"; for (const [px, py] of POSTS) { ctx.beginPath(); ctx.arc(px, py, POST_R, 0, Math.PI * 2); ctx.fill(); }
+    // Sombras
+    ctx.fillStyle = "rgba(0,0,0,.22)";
+    for (const p of allPlayers()) { const x = lerp(p.px ?? p.x, p.x, t), y = lerp(p.py ?? p.y, p.y, t); ctx.beginPath(); ctx.ellipse(x + 3, y + 4, PR, PR * 0.85, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.beginPath(); ctx.ellipse(bx + 2.5, by + 3, BR, BR * 0.8, 0, 0, Math.PI * 2); ctx.fill();
     // Jugadores
     for (const p of allPlayers()) {
-      ctx.beginPath(); ctx.arc(p.x, p.y, PR, 0, Math.PI * 2);
-      ctx.fillStyle = p.side === 0 ? "#10b981" : "#f59e0b"; ctx.fill();
-      ctx.lineWidth = p.kicking ? 4 : 2; ctx.strokeStyle = p.kicking ? "#ffffff" : "rgba(9,13,22,.9)"; ctx.stroke();
-      if (p.human) { ctx.beginPath(); ctx.arc(p.x, p.y, PR + 6, 0, Math.PI * 2); ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2.5; ctx.stroke(); }
+      const x = lerp(p.px ?? p.x, p.x, t), y = lerp(p.py ?? p.y, p.y, t);
+      if (p.kickFx) { const k = 1 - p.kickFx / 12; ctx.beginPath(); ctx.arc(x, y, PR + 4 + k * 14, 0, Math.PI * 2); ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - k)})`; ctx.lineWidth = 3; ctx.stroke(); }
+      const grad = ctx.createRadialGradient(x - 5, y - 6, 2, x, y, PR);
+      if (p.side === 0) { grad.addColorStop(0, "#6ee7b7"); grad.addColorStop(1, "#059669"); } else { grad.addColorStop(0, "#fde68a"); grad.addColorStop(1, "#d97706"); }
+      ctx.beginPath(); ctx.arc(x, y, PR, 0, Math.PI * 2); ctx.fillStyle = grad; ctx.fill();
+      ctx.lineWidth = p.kicking ? 3.5 : 2; ctx.strokeStyle = p.kicking ? "#ffffff" : "rgba(9,13,22,.9)"; ctx.stroke();
+      // Marca de orientación (hacia dónde se mueve o mira)
+      if (p.dir !== undefined) {
+        const dx = Math.cos(p.dir), dy = Math.sin(p.dir);
+        ctx.beginPath(); ctx.moveTo(x + dx * (PR + 5), y + dy * (PR + 5)); ctx.lineTo(x + dx * PR - dy * 5, y + dy * PR + dx * 5); ctx.lineTo(x + dx * PR + dy * 5, y + dy * PR - dx * 5); ctx.closePath();
+        ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fill();
+      }
+      if (p.human) { ctx.beginPath(); ctx.arc(x, y, PR + 7, 0, Math.PI * 2); ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2.5; ctx.stroke(); }
       ctx.fillStyle = "#0b1120"; ctx.font = "bold 10px Inter, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(ROLE_ES[p.role], p.x, p.y + 1);
+      ctx.fillText(ROLE_ES[p.role], x, y + 1);
     }
-    // Pelota
-    ctx.beginPath(); ctx.arc(b.x, b.y, BR, 0, Math.PI * 2); ctx.fillStyle = "#ffffff"; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = "#0b1120"; ctx.stroke();
+    // Estela de la pelota cuando va rápida
+    if (b.trail) b.trail.forEach((q, i) => { if (q.s > 5) { ctx.beginPath(); ctx.arc(q.x, q.y, BR * (0.4 + i / 14), 0, Math.PI * 2); ctx.fillStyle = `rgba(255,255,255,${0.05 + i * 0.03})`; ctx.fill(); } });
+    // Pelota con giro visible al rodar
+    ctx.beginPath(); ctx.arc(bx, by, BR, 0, Math.PI * 2); ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(bx, by, BR, 0, Math.PI * 2); ctx.clip();
+    const rot = b.rot || 0; ctx.fillStyle = "#1f2937";
+    for (let i = 0; i < 3; i++) { const a = rot + i * 2.094; ctx.beginPath(); ctx.arc(bx + Math.cos(a) * BR * 0.55, by + Math.sin(a) * BR * 0.55, BR * 0.28, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(bx, by, BR, 0, Math.PI * 2); ctx.lineWidth = 1.5; ctx.strokeStyle = "#0b1120"; ctx.stroke();
     // Mensajes centrales
     let text = "";
     if (st.paused) text = "PAUSA";
@@ -625,7 +727,7 @@
     const prevTime = st.time;
     while (acc >= 1000 / 60) { acc -= 1000 / 60; if (!st.paused && !st.over) step(); if (st.over) break; }
     if (st.time !== prevTime) updateHud();
-    draw();
+    draw(st.paused || st.over ? 1 : acc / (1000 / 60));
   }
   function start() { stop(); if (!visible || !st || st.over) return; lastT = 0; acc = 0; raf = requestAnimationFrame(loop); }
   function stop() { if (raf) cancelAnimationFrame(raf); raf = null; }
@@ -709,6 +811,53 @@
 
   // Gancho de prueba: permite simular partidos IA vs IA sin dibujar (no se usa en el juego)
   window.FT_ARENA_TEST = {
+    // Escenarios de física aislados (no afectan al partido en curso)
+    physics() {
+      const saved = st, out = {};
+      const fresh = () => { st = { teams: [makeTeam(0), makeTeam(1)], ball: { x: CX, y: CY, vx: 0, vy: 0 }, score: [0, 0], time: 1e9, frames: 0, phase: "test", phaseT: 0, kickoffSide: 0, paused: false, over: false, lastTouch: null }; for (const p of allPlayers()) { p.x = -500; p.y = -500; } };
+      const clampOff = () => { for (const p of allPlayers()) if (p.x < 0) { p.x = -500; p.y = -500; p.vx = p.vy = 0; } };
+      // 1) Pelota a máxima velocidad contra un palo
+      fresh(); let b = st.ball; b.x = FX1 - 60; b.y = GY0; b.vx = B_MAX; b.vy = 0;
+      for (let i = 0; i < 20; i++) { integrate(true); }
+      out.palo = b.vx < 0 ? "rebota" : "lo atraviesa";
+      // 2) Pelota a máxima velocidad contra un jugador quieto (lejos de las bandas)
+      fresh(); b = st.ball; const pl = st.teams[1][1]; pl.x = CX + 100; pl.y = CY; b.x = CX - 40; b.y = CY; b.vx = B_MAX; b.vy = 0;
+      for (let i = 0; i < 20; i++) { integrate(false); clampOff(); pl.vx = pl.vy = 0; pl.x = CX + 100; pl.y = CY; }
+      out.jugador = b.x < pl.x ? "rebota" : "lo atraviesa";
+      // 3) Pelota rodando: ¿se detiene?
+      fresh(); b = st.ball; b.x = FX0 + 100; b.y = CY - 100; b.vx = 6; b.vy = 0;
+      let f = 0; while ((b.vx || b.vy) && f < 2000) { integrate(true); f++; }
+      out.frenado = f < 2000 ? "se detiene en " + (f / 60).toFixed(1) + " s tras " + Math.round(b.x - FX0 - 100) + " px" : "no se detiene";
+      // 4) Conducción: un jugador camina hacia la pelota y sigue empujando
+      fresh(); b = st.ball; const dr = st.teams[0][2]; dr.x = CX - 200; dr.y = CY; b.x = CX - 150; b.y = CY;
+      let maxGap = 0, touched = false;
+      for (let i = 0; i < 150; i++) {
+        const max = P_MAX * 0.8; let ddx = max - dr.vx, ddy = -dr.vy; const dd = len(ddx, ddy); if (dd > P_ACCEL) { ddx *= P_ACCEL / dd; ddy *= P_ACCEL / dd; } dr.vx += ddx; dr.vy += ddy;
+        integrate(false); clampOff();
+        const gap = len(b.x - dr.x, b.y - dr.y) - PR - BR;
+        if (gap < 1) touched = true; else if (touched) maxGap = Math.max(maxGap, gap);
+      }
+      out.conduccion = touched ? "separación máxima " + maxGap.toFixed(0) + " px" : "no llegó a tocarla";
+      // 5) Roce contra el palo a máxima velocidad (pasa casi tangente)
+      let crossed = 0;
+      for (let off = 12; off <= 14.6; off += 0.2) for (let ph = 0; ph < 15; ph += 1) {
+        fresh(); b = st.ball; b.x = FX1 - off; b.y = GY0 - 200 + ph; b.vx = 0; b.vy = B_MAX;
+        let hit = false; for (let i = 0; i < 25; i++) { integrate(true); if (Math.abs(b.vx) > 0.01) hit = true; }
+        if (!hit) crossed++;
+      }
+      out.roce_palo = crossed ? crossed + " de 210 roces atraviesan el palo" : "ningún roce lo atraviesa";
+      // 6) Conducción con giro de 90°: ¿la pelota acompaña al jugador?
+      fresh(); b = st.ball; const tr = st.teams[0][2]; tr.x = CX - 200; tr.y = CY; b.x = CX - 175; b.y = CY;
+      let lost = -1;
+      for (let i = 0; i < 160; i++) {
+        const wantX = i < 50 ? P_MAX * 0.75 : 0, wantY = i < 50 ? 0 : P_MAX * 0.75;
+        let ddx = wantX - tr.vx, ddy = wantY - tr.vy; const dd = len(ddx, ddy); if (dd > P_ACCEL) { ddx *= P_ACCEL / dd; ddy *= P_ACCEL / dd; } tr.vx += ddx; tr.vy += ddy;
+        integrate(false); clampOff();
+        if (i > 50 && lost < 0 && len(b.x - tr.x, b.y - tr.y) - PR - BR > 40) lost = i;
+      }
+      out.giro = lost < 0 ? "la pelota acompaña el giro" : "la pelota se escapa a los " + ((lost - 50) / 60).toFixed(1) + " s del giro";
+      st = saved; return out;
+    },
     finishSoon(scoreYou, scoreRival) { if (!st) return; st.score = [scoreYou, scoreRival]; st.time = 1; st.phase = "play"; st.frames = 59; },
     human() { if (!st) return null; const h = st.teams[0].find((p) => p.human); return h ? { x: Math.round(h.x), y: Math.round(h.y), role: h.role } : null; },
     simulate(frames, difficulty) {
