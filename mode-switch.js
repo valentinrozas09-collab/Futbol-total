@@ -9,6 +9,7 @@
     { btn: "mode-link", app: "app-link", event: "linkmode:shown" },
     { btn: "mode-nations", app: "app-nations", event: "nationsmode:shown" },
     { btn: "mode-penalties", app: "app-penalties", event: "penaltiesmode:shown" },
+    { btn: "mode-arena", app: "app-arena", event: "arenamode:shown" },
     { btn: "mode-career", app: "app-career", event: "career:shown" },
     { btn: "mode-museum", app: "app-museum", event: "museum:shown" },
   ].map((m) => ({
